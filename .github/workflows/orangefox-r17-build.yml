@@ -1,0 +1,306 @@
+name: OrangeFox R17.0 Build (a12s · Android 17)
+
+on:
+  workflow_dispatch:
+    inputs:
+      manifest_branch:
+        description: 'Branch do manifest OrangeFox (Android 17)'
+        required: true
+        default: 'fox_17.0'
+        type: string
+      device_tree_url:
+        description: 'URL do device tree base (twrpdtgen)'
+        required: true
+        default: 'https://github.com/twrpdtgen/android_device_samsung_a12s.git'
+        type: string
+      device_tree_branch:
+        description: 'Branch do device tree'
+        required: true
+        default: 'a12snsxx-user-13-TP1A.220624.014-A127FXXSBDWL4-release-keys'
+        type: string
+      build_target:
+        description: 'Alvo de compilação'
+        required: true
+        default: 'recovery'
+        type: choice
+        options:
+          - recovery
+          - boot
+          - vendor_boot
+      build_variant:
+        description: 'Variante lunch'
+        required: true
+        default: 'eng'
+        type: choice
+        options:
+          - eng
+          - userdebug
+      target_release:
+        description: 'TARGET_RELEASE (auto ou ex: trunk_staging, bp2a, bp1a, ap2a)'
+        required: true
+        default: 'auto'
+        type: string
+      maintainer:
+        description: 'Nome do Maintainer'
+        required: true
+        default: 'a12s-builder'
+        type: string
+      release_channel:
+        description: 'Tipo de publicação da Release'
+        required: true
+        default: 'prerelease'
+        type: choice
+        options:
+          - prerelease
+          - release
+          - draft
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'R17.0-*'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: orangefox-a12s-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FOX_BUILD_DEVICE: a12s
+  FOX_VERSION: R17.0
+  FOX_VARIANT: A17
+  FOX_BUILD_TYPE: Unofficial
+  OF_MAINTAINER: ${{ github.event.inputs.maintainer || 'a12s-builder' }}
+  ALLOW_MISSING_DEPENDENCIES: "true"
+  LC_ALL: C
+
+jobs:
+  build-orangefox-r17:
+    name: Compilar OrangeFox R17.0 (a12s)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout do repositório de automação
+        uses: actions/checkout@v4
+
+      - name: Liberar espaço em disco no runner
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Configurar Swap (24 GB)
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 24
+
+      - name: Instalar dependências de compilação Android 17
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y \
+            aria2 bc bison build-essential ccache curl flex \
+            g++-multilib gcc-multilib git git-lfs gnupg gperf \
+            imagemagick lib32ncurses-dev lib32readline-dev lib32z1-dev \
+            libelf-dev liblz4-tool libncurses5-dev libsdl1.2-dev \
+            libssl-dev libxml2 libxml2-utils lz4 lzop pngcrush \
+            python3 python-is-python3 rsync schedtool squashfs-tools \
+            xsltproc zip zlib1g-dev zstd unzip tar
+          sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
+          sudo chmod a+x /usr/local/bin/repo
+          git lfs install
+          git config --global user.name "OrangeFox CI Bot"
+          git config --global user.email "ci-bot@users.noreply.github.com"
+
+      - name: Configurar cache de compilação (ccache)
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-ofox-a12s-R17.0-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-ofox-a12s-R17.0-
+
+      - name: Inicializar ccache
+        run: |
+          export USE_CCACHE=1
+          export CCACHE_EXEC=$(which ccache)
+          ccache -M 10G
+          ccache -z
+
+      - name: Inicializar e sincronizar Manifest OrangeFox (Android 17)
+        run: |
+          mkdir -p "${{ github.workspace }}/fox_source"
+          cd "${{ github.workspace }}/fox_source"
+          MANIFEST_BRANCH="${{ github.event.inputs.manifest_branch || 'fox_17.0' }}"
+          FALLBACK_BRANCH="fox_16.0"
+          if ! git ls-remote --exit-code --heads "https://gitlab.com/OrangeFox/Manifest.git" "$MANIFEST_BRANCH" >/dev/null 2>&1; then
+            echo "::warning::Branch '$MANIFEST_BRANCH' não encontrada no manifest remoto; aplicando fallback para '$FALLBACK_BRANCH'."
+            MANIFEST_BRANCH="$FALLBACK_BRANCH"
+          fi
+          echo "EFFECTIVE_MANIFEST_BRANCH=$MANIFEST_BRANCH" >> $GITHUB_ENV
+          repo init -u "https://gitlab.com/OrangeFox/Manifest.git" -b "$MANIFEST_BRANCH" --depth=1 --git-lfs
+          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
+
+      - name: Clonar e converter Device Tree (a12s)
+        run: |
+          chmod +x "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh"
+          DEVICE_TREE_URL="${{ github.event.inputs.device_tree_url || 'https://github.com/twrpdtgen/android_device_samsung_a12s.git' }}"
+          DEVICE_TREE_BRANCH="${{ github.event.inputs.device_tree_branch || 'a12snsxx-user-13-TP1A.220624.014-A127FXXSBDWL4-release-keys' }}"
+          "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh" \
+            "${{ github.workspace }}/fox_source" \
+            "$DEVICE_TREE_URL" \
+            "$DEVICE_TREE_BRANCH" \
+            "${{ github.workspace }}/device/samsung/a12s"
+
+      - name: Compilar OrangeFox R17.0 (recoveryimage)
+        run: |
+          cd "${{ github.workspace }}/fox_source"
+          export USE_CCACHE=1
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export FOX_BUILD_TYPE="Unofficial"
+          export OF_MAINTAINER="${{ github.event.inputs.maintainer || 'a12s-builder' }}"
+          export TW_DEVICE_VERSION="R17.0-A17"
+
+          TARGET_PART="${{ github.event.inputs.build_target || 'recovery' }}"
+          VARIANT="${{ github.event.inputs.build_variant || 'eng' }}"
+          REQ_RELEASE="${{ github.event.inputs.target_release || 'auto' }}"
+          case "$TARGET_PART" in
+            boot) MAKE_CMD="bootimage" ;;
+            vendor_boot) MAKE_CMD="vendorbootimage" ;;
+            *) MAKE_CMD="recoveryimage" ;;
+          esac
+
+          set +u
+          source build/envsetup.sh
+
+          PRODUCT="fox_a12s"
+          LUNCH_DONE=0
+
+          if [ -d "build/release/build_config" ] || [ -d "build/release/flag_values" ]; then
+            CANDIDATE_RELEASES=""
+            if [ -n "$REQ_RELEASE" ] && [ "$REQ_RELEASE" != "auto" ]; then
+              CANDIDATE_RELEASES="$REQ_RELEASE"
+            fi
+            if [ -d "build/release/build_config" ]; then
+              for f in build/release/build_config/*.scl; do
+                [ -e "$f" ] || continue
+                CANDIDATE_RELEASES="$CANDIDATE_RELEASES $(basename "$f" .scl)"
+              done
+            fi
+            if [ -d "build/release/flag_values" ]; then
+              for d in build/release/flag_values/*/; do
+                [ -d "$d" ] || continue
+                CANDIDATE_RELEASES="$CANDIDATE_RELEASES $(basename "$d")"
+              done
+            fi
+            CANDIDATE_RELEASES="$CANDIDATE_RELEASES trunk_staging bp4a bp3a bp2a bp1a ap4a ap3a ap2a ap1a"
+
+            for REL in $CANDIDATE_RELEASES; do
+              [ "$REL" = "all" ] && continue
+              [ -z "$REL" ] && continue
+              if lunch "${PRODUCT}-${REL}-${VARIANT}" >/dev/null 2>&1; then
+                export TARGET_RELEASE="$REL"
+                lunch "${PRODUCT}-${REL}-${VARIANT}"
+                LUNCH_DONE=1
+                echo "==> Lunch selecionado: ${PRODUCT}-${REL}-${VARIANT}"
+                break
+              fi
+            done
+          fi
+
+          if [ "$LUNCH_DONE" -ne 1 ]; then
+            echo "==> Nenhuma release config detectada via 3 partes; tentando formato legado: ${PRODUCT}-${VARIANT}"
+            if ! lunch "${PRODUCT}-${VARIANT}"; then
+              echo "::error::Falha no lunch. Releases disponíveis em build/release:"
+              ls -la build/release/build_config build/release/flag_values 2>/dev/null || true
+              exit 1
+            fi
+          fi
+
+          mka "$MAKE_CMD" -j$(nproc --all)
+
+      - name: Empacotar artefatos e gerar checksums
+        run: |
+          FOX_SRC="${{ github.workspace }}/fox_source"
+          OUT_DIR="$FOX_SRC/out/target/product/a12s"
+          DIST_DIR="${{ github.workspace }}/dist"
+          mkdir -p "$DIST_DIR"
+
+          BUILD_DATE=$(date -u +%Y%m%d-%H%M)
+          ARCHIVE_BASE="OrangeFox-R17.0-Unofficial-a12s-A17-${BUILD_DATE}"
+
+          if ls "$OUT_DIR"/OrangeFox-*.zip 1>/dev/null 2>&1; then
+            cp "$OUT_DIR"/OrangeFox-*.zip "$DIST_DIR/"
+          fi
+
+          if [ -f "$OUT_DIR/recovery.img" ]; then
+            cp "$OUT_DIR/recovery.img" "$DIST_DIR/${ARCHIVE_BASE}-recovery.img"
+            cp "$OUT_DIR/recovery.img" "$DIST_DIR/recovery.img"
+          fi
+
+          if [ -f "$OUT_DIR/recovery.img" ]; then
+            tar -H ustar -c -C "$OUT_DIR" "recovery.img" > "$DIST_DIR/$ARCHIVE_BASE-odin.tar"
+          fi
+          cd "$DIST_DIR"
+          sha256sum * > SHA256SUMS.txt
+          ls -lh "$DIST_DIR"
+
+      - name: Enviar artefatos para o GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: OrangeFox-R17.0-a12s-A17-${{ github.run_number }}
+          path: ${{ github.workspace }}/dist/*
+          retention-days: 30
+
+      - name: Definir tag e canal da Release
+        id: release_meta
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG_NAME="${{ github.ref_name }}"
+          else
+            TAG_NAME="R17.0-a12s-b${{ github.run_number }}"
+          fi
+          CHANNEL="${{ github.event.inputs.release_channel || 'prerelease' }}"
+          echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$([ "$CHANNEL" = "prerelease" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "draft=$([ "$CHANNEL" = "draft" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar GitHub Release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: OrangeFox R17.0 · a12s (Android 17) — Build #${{ github.run_number }}
+          prerelease: ${{ steps.release_meta.outputs.prerelease }}
+          draft: ${{ steps.release_meta.outputs.draft }}
+          generate_release_notes: true
+          files: |
+            ${{ github.workspace }}/dist/*
+          body: |
+            ## OrangeFox Recovery R17.0 — Samsung Galaxy A12s (`a12s` / SM-A127F)
+
+            Compilação automatizada baseada no **Android 17** a partir do device tree `twrpdtgen/android_device_samsung_a12s`.
+
+            ### Especificações da Build
+            - **Dispositivo:** Samsung Galaxy A12s (`a12s` / SM-A127F · exynos850)
+            - **Versão OrangeFox:** R17.0 (Unofficial)
+            - **Base Android:** Android 17 (`${{ env.EFFECTIVE_MANIFEST_BRANCH }}`)
+            - **Alvo:** `recovery` (`fox_a12s-<release>-eng`)
+            - **Maintainer:** ${{ github.event.inputs.maintainer || 'a12s-builder' }}
+            - **Commit:** `${{ github.sha }}`
+
+            ### Artefatos Incluídos
+            - `OrangeFox-R17.0-a12s-*.zip` — Pacote instalável via Recovery
+            - `recovery.img` — Imagem bruta da partição recovery
+            - `*-odin.tar` — Arquivo compatível com Samsung Odin (slot AP)
+            - `SHA256SUMS.txt` — Verificação de integridade SHA-256

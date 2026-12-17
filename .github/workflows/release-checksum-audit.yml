@@ -1,0 +1,29 @@
+name: Verificar Checksums da Release (a12s)
+
+on:
+  release:
+    types:
+      - published
+
+permissions:
+  contents: read
+
+jobs:
+  verify-release-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar e validar SHA256SUMS da Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p release_check
+          gh release download "${{ github.event.release.tag_name }}" \
+            --repo "${{ github.repository }}" \
+            --dir release_check
+          cd release_check
+          if [ -f SHA256SUMS.txt ]; then
+            sha256sum -c SHA256SUMS.txt
+          else
+            echo "Nenhum arquivo SHA256SUMS.txt encontrado; listando artefatos publicados:"
+            ls -lh
+          fi
