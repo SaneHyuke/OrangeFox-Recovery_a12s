@@ -43,7 +43,7 @@ on:
       maintainer:
         description: 'Nome do Maintainer'
         required: true
-        default: 'a12s-builder'
+        default: 'SaneHyuke'
         type: string
       release_channel:
         description: 'Tipo de publicação da Release'
@@ -74,7 +74,7 @@ env:
   FOX_VERSION: R17.0
   FOX_VARIANT: A17
   FOX_BUILD_TYPE: Unofficial
-  OF_MAINTAINER: ${{ github.event.inputs.maintainer || 'a12s-builder' }}
+  OF_MAINTAINER: ${{ github.event.inputs.maintainer || 'SaneHyuke' }}
   ALLOW_MISSING_DEPENDENCIES: "true"
   LC_ALL: C
 
@@ -85,24 +85,24 @@ jobs:
     timeout-minutes: 360
 
     steps:
+      - name: Maximizar espaço em disco no runner (100+ GB)
+        uses: easimon/maximize-build-space@master
+        with:
+          root-reserve-mb: 2048
+          temp-reserve-mb: 2048
+          swap-size-mb: 8192
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+
       - name: Checkout do repositório de automação
         uses: actions/checkout@v4
 
-      - name: Liberar espaço em disco no runner
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: true
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
-
-      - name: Configurar Swap (24 GB)
-        uses: pierotofy/set-swap-space@master
-        with:
-          swap-size-gb: 24
+      - name: Verificar espaço em disco disponível
+        run: |
+          df -h /
 
       - name: Instalar dependências de compilação Android 17
         run: |
@@ -167,7 +167,7 @@ jobs:
           export USE_CCACHE=1
           export ALLOW_MISSING_DEPENDENCIES=true
           export FOX_BUILD_TYPE="Unofficial"
-          export OF_MAINTAINER="${{ github.event.inputs.maintainer || 'a12s-builder' }}"
+          export OF_MAINTAINER="${{ github.event.inputs.maintainer || 'SaneHyuke' }}"
           export TW_DEVICE_VERSION="R17.0-A17"
 
           TARGET_PART="${{ github.event.inputs.build_target || 'recovery' }}"
@@ -245,11 +245,9 @@ jobs:
           if [ -f "$OUT_DIR/recovery.img" ]; then
             cp "$OUT_DIR/recovery.img" "$DIST_DIR/${ARCHIVE_BASE}-recovery.img"
             cp "$OUT_DIR/recovery.img" "$DIST_DIR/recovery.img"
-          fi
-
-          if [ -f "$OUT_DIR/recovery.img" ]; then
             tar -H ustar -c -C "$OUT_DIR" "recovery.img" > "$DIST_DIR/$ARCHIVE_BASE-odin.tar"
           fi
+
           cd "$DIST_DIR"
           sha256sum * > SHA256SUMS.txt
           ls -lh "$DIST_DIR"
@@ -295,8 +293,8 @@ jobs:
             - **Dispositivo:** Samsung Galaxy A12s (`a12s` / SM-A127F · exynos850)
             - **Versão OrangeFox:** R17.0 (Unofficial)
             - **Base Android:** Android 17 (`${{ env.EFFECTIVE_MANIFEST_BRANCH }}`)
-            - **Alvo:** `recovery` (`fox_a12s-<release>-eng`)
-            - **Maintainer:** ${{ github.event.inputs.maintainer || 'a12s-builder' }}
+            - **Alvo:** `recovery` (`fox_a12s-${{ env.TARGET_RELEASE || 'auto' }}-eng`)
+            - **Maintainer:** ${{ github.event.inputs.maintainer || 'SaneHyuke' }}
             - **Commit:** `${{ github.sha }}`
 
             ### Artefatos Incluídos
