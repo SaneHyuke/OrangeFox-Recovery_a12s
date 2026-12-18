@@ -85,24 +85,24 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: Maximizar espaço em disco no runner (100+ GB)
-        uses: easimon/maximize-build-space@master
-        with:
-          root-reserve-mb: 2048
-          temp-reserve-mb: 2048
-          swap-size-mb: 8192
-          remove-dotnet: 'true'
-          remove-android: 'true'
-          remove-haskell: 'true'
-          remove-codeql: 'true'
-          remove-docker-images: 'true'
-
       - name: Checkout do repositório de automação
         uses: actions/checkout@v4
 
-      - name: Verificar espaço em disco disponível
+      - name: Liberar espaço em disco no runner (120+ GB)
         run: |
+          echo "==> Removendo SDKs e ferramentas desnecessárias do runner..."
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache
+          sudo docker image prune --all --force 2>/dev/null || true
+          sudo apt-get clean 2>/dev/null || true
           df -h /
+
+      - name: Configurar Swap (8 GB)
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 8
 
       - name: Instalar dependências de compilação Android 17
         run: |
