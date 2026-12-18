@@ -212,7 +212,10 @@ jobs:
             || lunch "twrp_a12s-ap2a-${VARIANT}" \
             || lunch "omni_a12s-${VARIANT}"
           make clean
-          mka adbd "$MAKE_CMD" -j$(nproc --all)
+          JOBS="$(nproc --all)"
+          if [ "$JOBS" -gt 4 ]; then JOBS=4; fi
+          echo "Usando JOBS=$JOBS (limite para reduzir OOM no runner)"
+          mka adbd "$MAKE_CMD" -j"$JOBS"
 
       - name: Empacotar artefatos e gerar checksums
         run: |
