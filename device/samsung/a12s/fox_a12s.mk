@@ -30,3 +30,11 @@ PRODUCT_GMS_CLIENTID_BASE := android-samsung
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.orangefox.version=R17.0 \
     ro.orangefox.maintainer=a12s-builder
+
+# Fix Soong Android 16 (CrashRecovery APEX systemserverclasspath-fragment)
+ifneq ($(wildcard prebuilts/module_sdk/CrashRecovery/current/Android.bp),)
+ifeq ($(filter com.android.crashrecovery:service-crashrecovery,$(PRODUCT_APEX_SYSTEM_SERVER_JARS)),)
+PRODUCT_APEX_SYSTEM_SERVER_JARS += \
+    com.android.crashrecovery:service-crashrecovery
+endif
+endif
