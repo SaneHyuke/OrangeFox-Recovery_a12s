@@ -1,6 +1,6 @@
 # OrangeFox Recovery R17.0 — Samsung Galaxy A12s (`a12s`)
 
-Automação de compilação do **OrangeFox Recovery R17.0** para o **Samsung Galaxy A12s (SM-A127F · exynos850)**, utilizando o sync oficial do OrangeFox (`gitlab.com/OrangeFox/sync.git`) e o device tree [`twrpdtgen/android_device_samsung_a12s`](https://github.com/twrpdtgen/android_device_samsung_a12s.git).
+Automação de compilação do **OrangeFox Recovery R17.0** para o **Samsung Galaxy A12s (SM-A127F · exynos850)**, utilizando o sync oficial do OrangeFox (`gitlab.com/OrangeFox/sync.git`) e o device tree [`twrpdtgen/android_device_samsung_a12s`](https://github.com/SaneHyuke/android_device_samsung_a127x.git).
 
 ## Estrutura Gerada
 

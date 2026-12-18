@@ -9,4 +9,6 @@ COMMON_LUNCH_CHOICES := \
     twrp_a12s-eng \
     twrp_a12s-userdebug \
     fox_a12s-eng \
-    fox_a12s-userdebug
+    fox_a12s-userdebug \
+    omni_a12s-eng \
+    omni_a12s-userdebug

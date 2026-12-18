@@ -1,20 +1,22 @@
-name: OrangeFox R17.0 Build (a12s · Android 12.1)
+name: OrangeFox R17.0 Build (a12s)
 
 on:
   workflow_dispatch:
     inputs:
       manifest_branch:
-        description: 'Branch do manifest OrangeFox (ex: 12.1 ou 11.0)'
+        description: 'Branch do manifest OrangeFox (16.0, 12.1, 14.1 ou 11.0)'
         required: true
         default: 'fox_17.0'
         type: choice
         options:
+          - '16.0'
           - '12.1'
+          - '14.1'
           - '11.0'
       device_tree_url:
         description: 'URL do device tree base (twrpdtgen)'
         required: true
-        default: 'https://github.com/twrpdtgen/android_device_samsung_a12s.git'
+        default: 'https://github.com/SaneHyuke/android_device_samsung_a127x.git'
         type: string
       device_tree_branch:
         description: 'Branch do device tree'
@@ -70,7 +72,6 @@ concurrency:
 env:
   FOX_BUILD_DEVICE: a12s
   FOX_VERSION: R17.0
-  FOX_VARIANT: A12.1
   FOX_BUILD_TYPE: Unofficial
   OF_MAINTAINER: ${{ github.event.inputs.maintainer || 'a12s-builder' }}
   ALLOW_MISSING_DEPENDENCIES: "true"
@@ -100,14 +101,16 @@ jobs:
       - name: Configurar ambiente de build OrangeFox
         run: |
           sudo apt-get update
-          sudo apt-get install -y ca-certificates curl git aria2 lz4 gzip lzma
-          git clone https://gitlab.com/OrangeFox/misc/scripts
-          cd scripts
+          sudo apt-get install -y ca-certificates curl git aria2 lz4 gzip lzma nodejs
+          rm -rf /tmp/ofox_scripts
+          git clone https://gitlab.com/OrangeFox/misc/scripts /tmp/ofox_scripts
+          cd /tmp/ofox_scripts
           sudo bash setup/android_build_env.sh
           sed -i 's/cd -/cd ../g' setup/install_android_sdk.sh
           sudo bash setup/install_android_sdk.sh
           sudo bash setup/android_build_env.sh
           sed -i 's/cd -/cd ../g' setup/install_android_sdk.sh
+          sudo bash setup/install_android_sdk.sh
 
       - name: Sincronizar Manifest Oficial OrangeFox
         run: |
@@ -116,19 +119,20 @@ jobs:
           git config --global user.name "a12s-builder"
           git config --global user.email "a12s-builder@users.noreply.github.com"
           
-          MANIFEST_BRANCH="${{ github.event.inputs.manifest_branch || 'fox_17.0' }}"
-          echo "EFFECTIVE_MANIFEST_BRANCH=$MANIFEST_BRANCH" >> $GITHUB_ENV
+          RAW_BRANCH="${{ github.event.inputs.manifest_branch || 'fox_17.0' }}"
+          CLEAN_BRANCH="${RAW_BRANCH#fox_}"
+          echo "EFFECTIVE_MANIFEST_BRANCH=$CLEAN_BRANCH" >> $GITHUB_ENV
           
           git clone https://gitlab.com/OrangeFox/sync.git -b master
           cd sync
-          ./orangefox_sync.sh --branch "$MANIFEST_BRANCH" --path "${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
+          ./orangefox_sync.sh --branch "$CLEAN_BRANCH" --path "${{ github.workspace }}/OrangeFox/fox_$CLEAN_BRANCH"
 
       - name: Clonar e converter Device Tree (a12s)
         run: |
           MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
           FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
           chmod +x "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh"
-          DEVICE_TREE_URL="${{ github.event.inputs.device_tree_url || 'https://github.com/twrpdtgen/android_device_samsung_a12s.git' }}"
+          DEVICE_TREE_URL="${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/android_device_samsung_a127x.git' }}"
           DEVICE_TREE_BRANCH="${{ github.event.inputs.device_tree_branch || 'a12snsxx-user-13-TP1A.220624.014-A127FXXSBDWL4-release-keys' }}"
           "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh" \
             "$FOX_SRC" \
@@ -233,7 +237,7 @@ jobs:
           body: |
             ## OrangeFox Recovery R17.0 — Samsung Galaxy A12s (`a12s` / SM-A127F)
 
-            Compilação automatizada baseada no **Android 12.1** (Manifest OrangeFox `12.1`) a partir do device tree `twrpdtgen/android_device_samsung_a12s`.
+            Compilação automatizada baseada no **OrangeFox Recovery** (Manifest `${{ env.EFFECTIVE_MANIFEST_BRANCH }}`) a partir do device tree `twrpdtgen/android_device_samsung_a12s`.
 
             ### Especificações da Build
             - **Dispositivo:** Samsung Galaxy A12s (`a12s` / SM-A127F · exynos850)
@@ -244,7 +248,7 @@ jobs:
             - **Commit:** `${{ github.sha }}`
 
             ### Artefatos Incluídos
-            - `OrangeFox-R17.0-a12s-*.zip` — Pacote instalável via Recovery
+            - `OrangeFox-*.zip` — Pacote instalável via Recovery
             - `recovery.img` — Imagem bruta da partição recovery
             - `*-odin.tar` — Arquivo compatível com Samsung Odin (slot AP)
             - `SHA256SUMS.txt` — Verificação de integridade SHA-256

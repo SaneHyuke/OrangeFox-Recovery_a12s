@@ -34,9 +34,12 @@ else
   cp "$OVERLAY_DIR/BoardConfig.orangefox.mk" "$TARGET_DIR/BoardConfig.mk"
 fi
 
-# Ajusta referências herdadas de twrp_a12s se presentes
+# Ajusta referências herdadas de twrp_a12s ou omni_a12s se presentes
 if [ -f "$TARGET_DIR/twrp_a12s.mk" ]; then
   sed -i 's/vendor\/twrp\/config\/common.mk/vendor\/fox\/config\/common.mk/g' "$TARGET_DIR/twrp_a12s.mk" || true
+fi
+if [ -f "$TARGET_DIR/omni_a12s.mk" ]; then
+  sed -i 's/vendor\/omni\/config\/common.mk/vendor\/fox\/config\/common.mk/g' "$TARGET_DIR/omni_a12s.mk" || true
 fi
 
 echo "==> Árvore convertida com sucesso em $TARGET_DIR"

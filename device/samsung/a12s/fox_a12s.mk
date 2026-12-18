@@ -1,7 +1,7 @@
 #
 # Copyright (C) 2026 The OrangeFox Recovery Project
 # Configuração de Produto OrangeFox R17.0 — samsung/a12s
-# Derivado de https://github.com/twrpdtgen/android_device_samsung_a12s.git
+# Derivado de https://github.com/SaneHyuke/android_device_samsung_a127x.git
 #
 
 # Herda configuração base
