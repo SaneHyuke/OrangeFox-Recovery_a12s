@@ -6,7 +6,7 @@ on:
       manifest_branch:
         description: 'Branch do manifest OrangeFox (12.1 recomendada para A12s, 16.0 ou 11.0)'
         required: true
-        default: 'fox_17.0'
+        default: '16.0'
         type: choice
         options:
           - '12.1'
@@ -21,7 +21,7 @@ on:
       device_tree_branch:
         description: 'Branch do device tree'
         required: true
-        default: 'a12snsxx-user-13-TP1A.220624.014-A127FXXSBDWL4-release-keys'
+        default: 'fox_16.0'
         type: string
       build_target:
         description: 'Alvo de compilação'
@@ -155,7 +155,7 @@ jobs:
           FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
           chmod +x "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh"
           DEVICE_TREE_URL="${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/android_device_samsung_a127x.git' }}"
-          DEVICE_TREE_BRANCH="${{ github.event.inputs.device_tree_branch || 'a12snsxx-user-13-TP1A.220624.014-A127FXXSBDWL4-release-keys' }}"
+          DEVICE_TREE_BRANCH="${{ github.event.inputs.device_tree_branch || 'fox_16.0' }}"
           "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh" \
             "$FOX_SRC" \
             "$DEVICE_TREE_URL" \
