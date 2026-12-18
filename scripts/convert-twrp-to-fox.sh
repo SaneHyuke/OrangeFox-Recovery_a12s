@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Converte o device tree twrpdtgen (a12s) para OrangeFox R17.0 (Android 17)
+# Converte o device tree twrpdtgen (a12s) para OrangeFox R17.0
 FOX_SOURCE_DIR="${1:?Uso: $0 <fox_source_dir> <device_tree_url> <device_tree_branch> <overlay_dir>}"
 DEVICE_TREE_URL="${2:?Informe a URL do device tree}"
 DEVICE_TREE_BRANCH="${3:-a12snsxx-user-13-TP1A.220624.014-A127FXXSBDWL4-release-keys}"
@@ -14,7 +14,7 @@ rm -rf "$TARGET_DIR"
 mkdir -p "$(dirname "$TARGET_DIR")"
 git clone --depth=1 -b "$DEVICE_TREE_BRANCH" "$DEVICE_TREE_URL" "$TARGET_DIR"
 
-echo "==> Aplicando arquivos OrangeFox R17.0 / Android 17"
+echo "==> Aplicando arquivos OrangeFox R17.0"
 cp "$OVERLAY_DIR/fox_a12s.mk" "$TARGET_DIR/fox_a12s.mk"
 cp "$OVERLAY_DIR/AndroidProducts.mk" "$TARGET_DIR/AndroidProducts.mk"
 cp "$OVERLAY_DIR/vendorsetup.sh" "$TARGET_DIR/vendorsetup.sh"
@@ -26,7 +26,7 @@ if [ -f "$TARGET_DIR/BoardConfig.mk" ]; then
   if ! grep -q "BoardConfig.orangefox.mk" "$TARGET_DIR/BoardConfig.mk"; then
     {
       echo ""
-      echo "# --- OrangeFox R17.0 (Android 17) Overlay ---"
+      echo "# --- OrangeFox R17.0 Overlay ---"
       echo "-include device/samsung/a12s/BoardConfig.orangefox.mk"
     } >> "$TARGET_DIR/BoardConfig.mk"
   fi

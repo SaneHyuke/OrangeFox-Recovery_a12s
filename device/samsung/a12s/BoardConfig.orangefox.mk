@@ -1,9 +1,9 @@
 #
-# OrangeFox R17.0 & Android 17 — Overlay de BoardConfig para samsung/a12s (SM-A127F)
+# OrangeFox R17.0 — Overlay de BoardConfig para samsung/a12s (SM-A127F)
 # Plataforma: exynos850
 #
 
-# Compatibilidade de compilação e Android 17
+# Compatibilidade de compilação
 ALLOW_MISSING_DEPENDENCIES := true
 FOX_BUILD_DEVICE := a12s
 OF_TARGET_DEVICES := a12s
@@ -11,7 +11,6 @@ TARGET_RECOVERY_DEVICE_MODULES += libion
 
 # Informações da Build OrangeFox R17.0
 FOX_MAINTAINER_PATCH_VERSION := 1
-FOX_VARIANT := A17
 FOX_BUILD_TYPE := Unofficial
 OF_MAINTAINER := a12s-builder
 TW_DEVICE_VERSION := R17.0-A17
@@ -39,6 +38,7 @@ OF_FIX_OTA_UPDATE_MANUAL_FLASH_ERROR := 1
 OF_DISABLE_MIUI_SPECIFIC_FEATURES := 1
 OF_NO_TREBLE_COMPATIBILITY_CHECK := 1
 OF_SKIP_MULTIUSER_FOLDERS_BACKUP := 1
+BOARD_RAMDISK_USE_LZMA := true
 OF_ENABLE_LPTOOLS := 1
 OF_DYNAMIC_FULL_SIZE := 6442450944
 

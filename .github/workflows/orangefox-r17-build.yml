@@ -1,13 +1,16 @@
-name: OrangeFox R17.0 Build (a12s · Android 17)
+name: OrangeFox R17.0 Build (a12s · Android 12.1)
 
 on:
   workflow_dispatch:
     inputs:
       manifest_branch:
-        description: 'Branch do manifest OrangeFox (Android 17)'
+        description: 'Branch do manifest OrangeFox (ex: 12.1 ou 11.0)'
         required: true
         default: 'fox_17.0'
-        type: string
+        type: choice
+        options:
+          - '12.1'
+          - '11.0'
       device_tree_url:
         description: 'URL do device tree base (twrpdtgen)'
         required: true
@@ -35,15 +38,10 @@ on:
         options:
           - eng
           - userdebug
-      target_release:
-        description: 'TARGET_RELEASE (auto ou ex: trunk_staging, bp2a, bp1a, ap2a)'
-        required: true
-        default: 'auto'
-        type: string
       maintainer:
         description: 'Nome do Maintainer'
         required: true
-        default: 'SaneHyuke'
+        default: 'a12s-builder'
         type: string
       release_channel:
         description: 'Tipo de publicação da Release'
@@ -67,202 +65,96 @@ permissions:
 
 concurrency:
   group: orangefox-a12s-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   FOX_BUILD_DEVICE: a12s
-  FOX_MAINTAINER_PATCH_VERSION: "1"
-  FOX_VARIANT: A17
+  FOX_VERSION: R17.0
+  FOX_VARIANT: A12.1
   FOX_BUILD_TYPE: Unofficial
-  OF_MAINTAINER: ${{ github.event.inputs.maintainer || 'SaneHyuke' }}
+  OF_MAINTAINER: ${{ github.event.inputs.maintainer || 'a12s-builder' }}
   ALLOW_MISSING_DEPENDENCIES: "true"
   LC_ALL: C
 
 jobs:
   build-orangefox-r17:
-    name: Compilar OrangeFox R17.0 (a12s)
-    runs-on: ubuntu-24.04
+    name: Compilar OrangeFox R17.0 (a12s) por ${{ github.actor }}
+    runs-on: ubuntu-latest
     timeout-minutes: 360
 
     steps:
       - name: Checkout do repositório de automação
         uses: actions/checkout@v4
-
-      - name: Liberar espaço em disco no runner (125+ GB)
-        run: |
-          echo "==> Removendo SDKs e ferramentas desnecessárias do runner..."
-          sudo systemctl stop docker containerd 2>/dev/null || true
-          sudo rm -rf \
-            /usr/share/dotnet \
-            /usr/local/lib/android \
-            /opt/ghc \
-            /opt/hostedtoolcache \
-            /usr/share/swift \
-            /usr/local/.ghcup \
-            /usr/local/julia* \
-            /usr/local/lib/node_modules \
-            /usr/local/share/powershell \
-            /usr/local/share/chromium \
-            /usr/local/share/boost \
-            /usr/share/miniconda \
-            /opt/az \
-            /var/lib/docker \
-            /var/lib/containerd 2>/dev/null || true
-          sudo apt-get clean 2>/dev/null || true
-          df -h / /mnt 2>/dev/null || df -h /
-
-      - name: Configurar Swap (20 GB), ZRAM e proteção anti-OOM
-        run: |
-          echo "==> Desativando systemd-oomd para evitar término da sessão do runner sob pressão de swap..."
-          sudo systemctl stop systemd-oomd 2>/dev/null || true
-          sudo systemctl disable systemd-oomd 2>/dev/null || true
-
-          echo "==> Tentando habilitar ZRAM (8 GB) se suportado pelo kernel..."
-          if sudo modprobe zram 2>/dev/null && [ -b /dev/zram0 ]; then
-            echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null 2>&1 || true
-            echo 8G | sudo tee /sys/block/zram0/disksize >/dev/null 2>&1 || true
-            sudo mkswap /dev/zram0 >/dev/null 2>&1 && sudo swapon -p 100 /dev/zram0 >/dev/null 2>&1 || true
-          fi
-
-          echo "==> Reconfigurando swap em disco (20 GB)..."
-          ACTIVE_SWAPS=$(swapon --noheadings --show=NAME | grep -v zram || true)
-          for s in $ACTIVE_SWAPS; do
-            sudo swapoff "$s" || true
-            sudo rm -f "$s" || true
-          done
-          sudo rm -f /swapfile /mnt/swapfile
-
-          SWAP_PATH="/swapfile"
-          if mountpoint -q /mnt 2>/dev/null; then
-            MNT_AVAIL_KB=$(df -k --output=avail /mnt | tail -n 1 | tr -d ' ')
-            if [ "${MNT_AVAIL_KB:-0}" -ge 23068672 ]; then
-              SWAP_PATH="/mnt/swapfile"
-            fi
-          fi
-
-          sudo fallocate -l 20G "$SWAP_PATH"
-          sudo chmod 600 "$SWAP_PATH"
-          sudo mkswap "$SWAP_PATH"
-          sudo swapon -p 10 "$SWAP_PATH"
-
-          sudo sysctl -w vm.swappiness=80 >/dev/null 2>&1 || true
-          sudo sysctl -w vm.vfs_cache_pressure=200 >/dev/null 2>&1 || true
-
-          free -h
-          swapon --show
-          df -h /
-
-      - name: Instalar dependências de compilação Android 17
-        run: |
-          sudo apt-get update -y
-          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y \
-            aria2 bc bison build-essential ccache curl flex \
-            g++-multilib gcc-multilib git git-lfs gnupg gperf \
-            imagemagick lib32ncurses-dev lib32readline-dev lib32z1-dev \
-            libelf-dev liblz4-tool libncurses5-dev libsdl1.2-dev \
-            libssl-dev libxml2 libxml2-utils lz4 lzop pngcrush \
-            python3 python-is-python3 rsync schedtool squashfs-tools \
-            xsltproc zip zlib1g-dev zstd unzip tar
-          sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
-          sudo chmod a+x /usr/local/bin/repo
-          git lfs install
-          git config --global user.name "OrangeFox CI Bot"
-          git config --global user.email "ci-bot@users.noreply.github.com"
-
-      - name: Configurar cache de compilação (ccache)
-        uses: actions/cache@v4
         with:
-          path: ~/.ccache
-          key: ccache-ofox-a12s-R17.0-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: |
-            ccache-ofox-a12s-R17.0-
+          submodules: "recursive"
+          fetch-depth: 0
 
-      - name: Inicializar ccache
-        run: |
-          export USE_CCACHE=1
-          export CCACHE_EXEC=$(which ccache)
-          ccache -M 10G
-          ccache -z
+      - name: Limpeza de espaço em disco (slimhub)
+        uses: rokibhasansagar/slimhub_actions@main
 
-      - name: Inicializar e sincronizar Manifest OrangeFox (Android 17)
+      - name: Configurar Swap (24 GB)
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 24
+
+      - name: Configurar ambiente de build OrangeFox
         run: |
-          mkdir -p "${{ github.workspace }}/fox_source"
-          cd "${{ github.workspace }}/fox_source"
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl git aria2 lz4 gzip lzma
+          git clone https://gitlab.com/OrangeFox/misc/scripts
+          cd scripts
+          sudo bash setup/android_build_env.sh
+          sed -i 's/cd -/cd ../g' setup/install_android_sdk.sh
+          sudo bash setup/install_android_sdk.sh
+          sudo bash setup/android_build_env.sh
+          sed -i 's/cd -/cd ../g' setup/install_android_sdk.sh
+
+      - name: Sincronizar Manifest Oficial OrangeFox
+        run: |
+          mkdir -p "${{ github.workspace }}/OrangeFox"
+          cd "${{ github.workspace }}/OrangeFox"
+          git config --global user.name "a12s-builder"
+          git config --global user.email "a12s-builder@users.noreply.github.com"
+          
           MANIFEST_BRANCH="${{ github.event.inputs.manifest_branch || 'fox_17.0' }}"
-          FALLBACK_BRANCH="fox_16.0"
-          if ! git ls-remote --exit-code --heads "https://gitlab.com/OrangeFox/Manifest.git" "$MANIFEST_BRANCH" >/dev/null 2>&1; then
-            echo "::warning::Branch '$MANIFEST_BRANCH' não encontrada no manifest remoto; aplicando fallback para '$FALLBACK_BRANCH'."
-            MANIFEST_BRANCH="$FALLBACK_BRANCH"
-          fi
           echo "EFFECTIVE_MANIFEST_BRANCH=$MANIFEST_BRANCH" >> $GITHUB_ENV
-          repo init -u "https://gitlab.com/OrangeFox/Manifest.git" -b "$MANIFEST_BRANCH" --depth=1 --git-lfs
-          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
+          
+          git clone https://gitlab.com/OrangeFox/sync.git -b master
+          cd sync
+          ./orangefox_sync.sh --branch "$MANIFEST_BRANCH" --path "${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
 
       - name: Clonar e converter Device Tree (a12s)
         run: |
+          MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
+          FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
           chmod +x "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh"
           DEVICE_TREE_URL="${{ github.event.inputs.device_tree_url || 'https://github.com/twrpdtgen/android_device_samsung_a12s.git' }}"
           DEVICE_TREE_BRANCH="${{ github.event.inputs.device_tree_branch || 'a12snsxx-user-13-TP1A.220624.014-A127FXXSBDWL4-release-keys' }}"
           "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh" \
-            "${{ github.workspace }}/fox_source" \
+            "$FOX_SRC" \
             "$DEVICE_TREE_URL" \
             "$DEVICE_TREE_BRANCH" \
             "${{ github.workspace }}/device/samsung/a12s"
 
       - name: Compilar OrangeFox R17.0 (recoveryimage)
         run: |
-          cd "${{ github.workspace }}/fox_source"
+          MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
+          FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
+          cd "$FOX_SRC"
+          
           export USE_CCACHE=1
+          export CCACHE_EXEC=$(which ccache)
+          ccache -M 10G
+          ccache -z
+          
           export ALLOW_MISSING_DEPENDENCIES=true
-          export FOX_MAINTAINER_PATCH_VERSION="1"
+          export BOARD_RAMDISK_USE_LZMA=true
           export FOX_BUILD_TYPE="Unofficial"
-          export OF_MAINTAINER="${{ github.event.inputs.maintainer || 'SaneHyuke' }}"
+          export OF_MAINTAINER="${{ github.event.inputs.maintainer || 'a12s-builder' }}"
           export TW_DEVICE_VERSION="R17.0-A17"
-
-          # Limites de memória Go para evitar OOM no soong_build em runners de 16 GB
-          export GOMEMLIMIT="11GiB"
-          export GOGC="40"
-          export GOMAXPROCS="2"
-
-          # Propaga GOMEMLIMIT/GOGC/GOMAXPROCS através do `env -i` do bootstrap do Soong
-          python3 - <<'PY'
-          from pathlib import Path
-          import shutil, subprocess
-
-          p = Path("build/soong/ui/build/soong.go")
-          if p.exists():
-              orig = p.read_text()
-              anchor = "invocationEnv := make(map[string]string)"
-              if anchor in orig and "GOMEMLIMIT" not in orig:
-                  patch = (
-                      anchor
-                      + '\n\tfor _, k := range []string{"GOMEMLIMIT", "GOGC", "GOMAXPROCS"} {'
-                      + '\n\t\tif v := os.Getenv(k); v != "" {'
-                      + '\n\t\t\tinvocationEnv[k] = v'
-                      + '\n\t\t}'
-                      + '\n\t}'
-                  )
-                  p.write_text(orig.replace(anchor, patch, 1))
-                  gofmt = shutil.which("gofmt") or (
-                      "prebuilts/go/linux-x86/bin/gofmt"
-                      if Path("prebuilts/go/linux-x86/bin/gofmt").exists()
-                      else None
-                  )
-                  if gofmt and subprocess.run([gofmt, "-e", str(p)], stdout=subprocess.DEVNULL).returncode != 0:
-                      p.write_text(orig)
-                      print("gofmt falhou; patch em soong.go revertido")
-                  else:
-                      print("Patch aplicado em build/soong/ui/build/soong.go para propagar GOMEMLIMIT/GOGC/GOMAXPROCS")
-          PY
-
-          # Libera caches de disco acumulados durante o repo sync antes do Soong
-          sync
-          echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null || true
-          free -h
 
           TARGET_PART="${{ github.event.inputs.build_target || 'recovery' }}"
           VARIANT="${{ github.event.inputs.build_variant || 'eng' }}"
-          REQ_RELEASE="${{ github.event.inputs.target_release || 'auto' }}"
           case "$TARGET_PART" in
             boot) MAKE_CMD="bootimage" ;;
             vendor_boot) MAKE_CMD="vendorbootimage" ;;
@@ -271,64 +163,23 @@ jobs:
 
           set +u
           source build/envsetup.sh
-
-          PRODUCT="fox_a12s"
-          LUNCH_DONE=0
-
-          if [ -d "build/release/build_config" ] || [ -d "build/release/flag_values" ]; then
-            CANDIDATE_RELEASES=""
-            if [ -n "$REQ_RELEASE" ] && [ "$REQ_RELEASE" != "auto" ]; then
-              CANDIDATE_RELEASES="$REQ_RELEASE"
-            fi
-            if [ -d "build/release/build_config" ]; then
-              for f in build/release/build_config/*.scl; do
-                [ -e "$f" ] || continue
-                CANDIDATE_RELEASES="$CANDIDATE_RELEASES $(basename "$f" .scl)"
-              done
-            fi
-            if [ -d "build/release/flag_values" ]; then
-              for d in build/release/flag_values/*/; do
-                [ -d "$d" ] || continue
-                CANDIDATE_RELEASES="$CANDIDATE_RELEASES $(basename "$d")"
-              done
-            fi
-            CANDIDATE_RELEASES="$CANDIDATE_RELEASES trunk_staging bp4a bp3a bp2a bp1a ap4a ap3a ap2a ap1a"
-
-            for REL in $CANDIDATE_RELEASES; do
-              [ "$REL" = "all" ] && continue
-              [ -z "$REL" ] && continue
-              if lunch "${PRODUCT}-${REL}-${VARIANT}"; then
-                export TARGET_RELEASE="$REL"
-                LUNCH_DONE=1
-                echo "==> Lunch selecionado: ${PRODUCT}-${REL}-${VARIANT}"
-                break
-              fi
-            done
-          fi
-
-          if [ "$LUNCH_DONE" -ne 1 ]; then
-            echo "==> Nenhuma release config detectada via 3 partes; tentando formato legado: ${PRODUCT}-${VARIANT}"
-            if ! lunch "${PRODUCT}-${VARIANT}"; then
-              echo "::error::Falha no lunch. Releases disponíveis em build/release:"
-              ls -la build/release/build_config build/release/flag_values 2>/dev/null || true
-              exit 1
-            fi
-          fi
-
-          NPROC=$(nproc --all)
-          BUILD_JOBS=$(( NPROC > 2 ? 2 : NPROC ))
-          echo "==> Iniciando mka $MAKE_CMD -j$BUILD_JOBS (nproc=$NPROC)"
-          mka "$MAKE_CMD" -j"$BUILD_JOBS"
+          set -e
+          
+          # Tenta lunch twrp ou fox com variante
+          lunch "twrp_a12s-${VARIANT}" || lunch "fox_a12s-${VARIANT}" || lunch "omni_a12s-${VARIANT}"
+          make clean
+          mka adbd "$MAKE_CMD" -j$(nproc --all)
 
       - name: Empacotar artefatos e gerar checksums
         run: |
-          FOX_SRC="${{ github.workspace }}/fox_source"
+          MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
+          FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
           OUT_DIR="$FOX_SRC/out/target/product/a12s"
           DIST_DIR="${{ github.workspace }}/dist"
           mkdir -p "$DIST_DIR"
 
           BUILD_DATE=$(date -u +%Y%m%d-%H%M)
-          ARCHIVE_BASE="OrangeFox-R17.0-Unofficial-a12s-A17-${BUILD_DATE}"
+          ARCHIVE_BASE="OrangeFox-R17.0-Unofficial-a12s-A12.1-${BUILD_DATE}"
 
           if ls "$OUT_DIR"/OrangeFox-*.zip 1>/dev/null 2>&1; then
             cp "$OUT_DIR"/OrangeFox-*.zip "$DIST_DIR/"
@@ -337,6 +188,9 @@ jobs:
           if [ -f "$OUT_DIR/recovery.img" ]; then
             cp "$OUT_DIR/recovery.img" "$DIST_DIR/${ARCHIVE_BASE}-recovery.img"
             cp "$OUT_DIR/recovery.img" "$DIST_DIR/recovery.img"
+          fi
+
+          if [ -f "$OUT_DIR/recovery.img" ]; then
             tar -H ustar -c -C "$OUT_DIR" "recovery.img" > "$DIST_DIR/$ARCHIVE_BASE-odin.tar"
           fi
 
@@ -347,7 +201,7 @@ jobs:
       - name: Enviar artefatos para o GitHub Actions
         uses: actions/upload-artifact@v4
         with:
-          name: OrangeFox-R17.0-a12s-A17-${{ github.run_number }}
+          name: OrangeFox-R17.0-a12s-A12.1-${{ github.run_number }}
           path: ${{ github.workspace }}/dist/*
           retention-days: 30
 
@@ -370,7 +224,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ steps.release_meta.outputs.tag }}
-          name: OrangeFox R17.0 · a12s (Android 17) — Build #${{ github.run_number }}
+          name: OrangeFox R17.0 · a12s (Android 12.1) — Build #${{ github.run_number }}
           prerelease: ${{ steps.release_meta.outputs.prerelease }}
           draft: ${{ steps.release_meta.outputs.draft }}
           generate_release_notes: true
@@ -379,14 +233,14 @@ jobs:
           body: |
             ## OrangeFox Recovery R17.0 — Samsung Galaxy A12s (`a12s` / SM-A127F)
 
-            Compilação automatizada baseada no **Android 17** a partir do device tree `twrpdtgen/android_device_samsung_a12s`.
+            Compilação automatizada baseada no **Android 12.1** (Manifest OrangeFox `12.1`) a partir do device tree `twrpdtgen/android_device_samsung_a12s`.
 
             ### Especificações da Build
             - **Dispositivo:** Samsung Galaxy A12s (`a12s` / SM-A127F · exynos850)
             - **Versão OrangeFox:** R17.0 (Unofficial)
-            - **Base Android:** Android 17 (`${{ env.EFFECTIVE_MANIFEST_BRANCH }}`)
-            - **Alvo:** `recovery` (`fox_a12s-${{ env.TARGET_RELEASE || 'auto' }}-eng`)
-            - **Maintainer:** ${{ github.event.inputs.maintainer || 'SaneHyuke' }}
+            - **Manifest OrangeFox:** `${{ env.EFFECTIVE_MANIFEST_BRANCH }}`
+            - **Alvo:** `recovery` (`twrp_a12s-eng`)
+            - **Maintainer:** ${{ github.event.inputs.maintainer || 'a12s-builder' }}
             - **Commit:** `${{ github.sha }}`
 
             ### Artefatos Incluídos

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Variáveis de ambiente OrangeFox R17.0 (Android 17) para a12s
+# Variáveis de ambiente OrangeFox R17.0 para a12s
 #
 
 FDEVICE="a12s"
@@ -24,7 +24,6 @@ if [ "$1" = "$FDEVICE" ] || [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
   export FOX_BUILD_DEVICE="a12s"
   export OF_TARGET_DEVICES="a12s"
   export FOX_MAINTAINER_PATCH_VERSION="1"
-  export FOX_VARIANT="A17"
   export FOX_BUILD_TYPE="Unofficial"
   export OF_MAINTAINER="a12s-builder"
   export TW_DEVICE_VERSION="R17.0-A17"
