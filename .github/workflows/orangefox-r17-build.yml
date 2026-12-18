@@ -198,8 +198,8 @@ jobs:
           source build/envsetup.sh
           set -e
 
-          # Tenta lunch twrp/fox/omni com variante
-          lunch "twrp_a12s-${VARIANT}" || lunch "fox_a12s-${VARIANT}" || lunch "omni_a12s-${VARIANT}"
+          # Tenta lunch (produto fox_a12s é o definido pelo overlay)
+          lunch "fox_a12s-${VARIANT}" || lunch "twrp_a12s-${VARIANT}" || lunch "omni_a12s-${VARIANT}"
           make clean
           mka adbd "$MAKE_CMD" -j$(nproc --all)
 
