@@ -194,11 +194,11 @@ jobs:
             *) MAKE_CMD="recoveryimage" ;;
           esac
 
-          set +u
+          set +ue
           source build/envsetup.sh
           set -e
-          
-          # Tenta lunch twrp ou fox com variante
+
+          # Tenta lunch twrp/fox/omni com variante
           lunch "twrp_a12s-${VARIANT}" || lunch "fox_a12s-${VARIANT}" || lunch "omni_a12s-${VARIANT}"
           make clean
           mka adbd "$MAKE_CMD" -j$(nproc --all)

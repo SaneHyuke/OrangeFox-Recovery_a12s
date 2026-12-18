@@ -6,20 +6,23 @@
 FDEVICE="a12s"
 
 fox_get_target_device() {
-  local chkdev=$(echo "$BASH_SOURCE" | grep -w "$FDEVICE")
+  local chkdev
+  chkdev=$(echo "${BASH_SOURCE[0]:-}" | grep -w "$FDEVICE" 2>/dev/null || true)
   if [ -n "$chkdev" ]; then
     FOX_BUILD_DEVICE="$FDEVICE"
   else
-    chkdev=$(set | grep BASH_ARGV | grep -w "$FDEVICE")
-    [ -n "$chkdev" ] && FOX_BUILD_DEVICE="$FDEVICE"
+    chkdev=$(set | grep BASH_ARGV | grep -w "$FDEVICE" 2>/dev/null || true)
+    if [ -n "$chkdev" ]; then
+      FOX_BUILD_DEVICE="$FDEVICE"
+    fi
   fi
 }
 
-if [ -z "$1" ] && [ -z "$FOX_BUILD_DEVICE" ]; then
+if [ -z "${1:-}" ] && [ -z "${FOX_BUILD_DEVICE:-}" ]; then
   fox_get_target_device
 fi
 
-if [ "$1" = "$FDEVICE" ] || [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
+if [ "${1:-}" = "$FDEVICE" ] || [ "${FOX_BUILD_DEVICE:-}" = "$FDEVICE" ]; then
   export ALLOW_MISSING_DEPENDENCIES=true
   export FOX_BUILD_DEVICE="a12s"
   export OF_TARGET_DEVICES="a12s"
