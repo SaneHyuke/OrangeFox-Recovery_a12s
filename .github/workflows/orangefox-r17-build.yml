@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       manifest_branch:
-        description: 'Branch do manifest OrangeFox (16.0, 12.1, 14.1 ou 11.0)'
+        description: 'Branch do manifest OrangeFox (12.1 recomendada para A12s, 16.0 ou 11.0)'
         required: true
         default: 'fox_17.0'
         type: choice
         options:
-          - '16.0'
           - '12.1'
+          - '16.0'
           - '14.1'
           - '11.0'
       device_tree_url:
@@ -121,11 +121,34 @@ jobs:
           
           RAW_BRANCH="${{ github.event.inputs.manifest_branch || 'fox_17.0' }}"
           CLEAN_BRANCH="${RAW_BRANCH#fox_}"
+          
+          # Se o usuário digitou 17.0 ou 17 (inexistente no OrangeFox manifest), mapeia para 12.1
+          if [ "$CLEAN_BRANCH" = "17.0" ] || [ "$CLEAN_BRANCH" = "17" ]; then
+            echo "AVISO: A branch de manifest '17.0' não existe no OrangeFox (R17.0 é a versão do Recovery). Mapeando para '12.1' (Android 12.1 para Exynos 850)."
+            CLEAN_BRANCH="12.1"
+          fi
+          
+          case "$CLEAN_BRANCH" in
+            12.1|16.0|14.1|11.0) ;;
+            *)
+              echo "Branch '$CLEAN_BRANCH' não é suportada diretamente pelo OrangeFox. Usando manifest estável '12.1'."
+              CLEAN_BRANCH="12.1"
+              ;;
+          esac
+          
           echo "EFFECTIVE_MANIFEST_BRANCH=$CLEAN_BRANCH" >> $GITHUB_ENV
+          FOX_DIR="${{ github.workspace }}/OrangeFox/fox_$CLEAN_BRANCH"
           
           git clone https://gitlab.com/OrangeFox/sync.git -b master
           cd sync
-          ./orangefox_sync.sh --branch "$CLEAN_BRANCH" --path "${{ github.workspace }}/OrangeFox/fox_$CLEAN_BRANCH"
+          ./orangefox_sync.sh --path "$FOX_DIR" --branch "$CLEAN_BRANCH"
+          
+          if [ ! -f "$FOX_DIR/build/envsetup.sh" ]; then
+            echo "ERRO: O OrangeFox sync não produziu build/envsetup.sh em $FOX_DIR."
+            echo "Listando conteúdo de OrangeFox:"
+            ls -la "${{ github.workspace }}/OrangeFox" || true
+            exit 1
+          fi
 
       - name: Clonar e converter Device Tree (a12s)
         run: |
@@ -144,6 +167,12 @@ jobs:
         run: |
           MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
           FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
+          
+          if [ ! -f "$FOX_SRC/build/envsetup.sh" ]; then
+            echo "ERRO FATAL: $FOX_SRC/build/envsetup.sh não existe! Verifique se a etapa de sincronização foi concluída com sucesso."
+            exit 1
+          fi
+          
           cd "$FOX_SRC"
           
           export USE_CCACHE=1
