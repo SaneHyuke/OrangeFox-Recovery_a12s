@@ -17,7 +17,7 @@ O workflow usa os manifests do OrangeFox no formato:
 ```text
 .
 ├── .github/workflows/
-│   ├── orangefox-r17-build.yml
+│   ├── orangefox-build.yml
 │   └── release-checksum-audit.yml
 ├── device/samsung/a12s/
 │   ├── AndroidProducts.mk
