@@ -181,6 +181,9 @@ jobs:
           FOX_SRC="$FOX_SRC" python3 - <<'PYEOF'
           import os, re, sys
           fox_src = os.environ.get("FOX_SRC", "")
+          if not fox_src.rstrip("/").endswith("fox_16.0"):
+              print(f"WORKAROUND: manifest não é fox_16.0 ({fox_src}), nada a aplicar")
+              sys.exit(0)
           path = os.path.join(fox_src, "system/sepolicy/public/attributes")
           if not os.path.isfile(path):
               print(f"ERRO WORKAROUND: arquivo não encontrado: {path}")
