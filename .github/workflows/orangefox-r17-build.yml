@@ -213,7 +213,7 @@ jobs:
             || lunch "omni_a12s-${VARIANT}"
           make clean
           JOBS="$(nproc --all)"
-          if [ "$JOBS" -gt 4 ]; then JOBS=4; fi
+          if [ "$JOBS" -gt 2 ]; then JOBS=2; fi
           echo "Usando JOBS=$JOBS (limite para reduzir OOM no runner)"
           mka adbd "$MAKE_CMD" -j"$JOBS"
 
