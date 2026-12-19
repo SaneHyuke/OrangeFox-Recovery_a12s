@@ -1,6 +1,6 @@
-# OrangeFox Recovery R17.0 — Samsung Galaxy A12s (`a12s`)
+# OrangeFox Recovery — Samsung Galaxy A12s (`a12s`)
 
-Automação de compilação do **OrangeFox Recovery R17.0** para o **Samsung Galaxy A12s (SM-A127F · exynos850)**, usando o sync oficial do OrangeFox (`gitlab.com/OrangeFox/sync.git`) e o device tree [`android_device_samsung_a127x`](https://github.com/SaneHyuke/android_device_samsung_a127x.git).
+Automação de compilação do **OrangeFox Recovery** para o **Samsung Galaxy A12s (SM-A127F · exynos850)**, usando o sync oficial do OrangeFox (`gitlab.com/OrangeFox/sync.git`) e o device tree [`android_device_samsung_a127x`](https://github.com/SaneHyuke/android_device_samsung_a127x.git).
 
 ## Manifests suportados
 
@@ -31,7 +31,7 @@ O workflow usa os manifests do OrangeFox no formato:
 ## Como executar no GitHub
 
 1. Envie os arquivos para a branch `main`.
-2. Abra **Actions** → **OrangeFox R17.0 Build (a12s)** → **Run workflow**.
+2. Abra **Actions** → **OrangeFox Recovery Build (a12s)** → **Run workflow**.
 3. Selecione o `manifest_branch` (`fox_16.0`, `fox_14.1` ou `fox_12.1`) e os demais parâmetros.
 4. Aguarde a compilação. Os artefatos ficam no run (Artifacts) e também são publicados em Release (conforme `release_channel`).
 
