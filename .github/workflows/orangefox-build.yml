@@ -6,12 +6,12 @@ on:
       manifest_branch:
         description: 'Branch do manifest OrangeFox (fox_12.1, fox_14.1, fox_16.0)'
         required: true
-        default: 'fox_16.0'
+        default: 'fox_14.1'
         type: choice
         options:
-          - 'fox_16.0'
           - 'fox_14.1'
           - 'fox_12.1'
+          - 'fox_16.0'
       device_tree_url:
         description: 'URL do device tree base (twrpdtgen)'
         required: true
@@ -117,7 +117,7 @@ jobs:
           git config --global user.name "SaneHyuke"
           git config --global user.email "SaneHyuke@users.noreply.github.com"
           
-          RAW_BRANCH="${{ github.event.inputs.manifest_branch || 'fox_16.0' }}"
+          RAW_BRANCH="${{ github.event.inputs.manifest_branch || 'fox_14.1' }}"
           CLEAN_BRANCH="${RAW_BRANCH#fox_}"
           CLEAN_BRANCH="${CLEAN_BRANCH#fox_}"
 
