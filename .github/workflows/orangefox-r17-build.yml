@@ -4,15 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       manifest_branch:
-        description: 'Branch do manifest OrangeFox (12.1 recomendada para A12s, 16.0 ou 11.0)'
+        description: 'Branch do manifest OrangeFox (fox_12.1, fox_14.1, fox_16.0)'
         required: true
-        default: '16.0'
+        default: 'fox_16.0'
         type: choice
         options:
-          - '12.1'
-          - '16.0'
-          - '14.1'
-          - '11.0'
+          - 'fox_16.0'
+          - 'fox_14.1'
+          - 'fox_12.1'
       device_tree_url:
         description: 'URL do device tree base (twrpdtgen)'
         required: true
@@ -118,20 +117,24 @@ jobs:
           git config --global user.name "a12s-builder"
           git config --global user.email "a12s-builder@users.noreply.github.com"
           
-          RAW_BRANCH="${{ github.event.inputs.manifest_branch || 'fox_17.0' }}"
+          RAW_BRANCH="${{ github.event.inputs.manifest_branch || 'fox_16.0' }}"
           CLEAN_BRANCH="${RAW_BRANCH#fox_}"
-          
-          # Se o usuário digitou 17.0 ou 17 (inexistente no OrangeFox manifest), mapeia para 12.1
+          CLEAN_BRANCH="${CLEAN_BRANCH#fox_}"
+
+          # Compatibilidade: valores antigos/inválidos
           if [ "$CLEAN_BRANCH" = "17.0" ] || [ "$CLEAN_BRANCH" = "17" ]; then
-            echo "AVISO: A branch de manifest '17.0' não existe no OrangeFox (R17.0 é a versão do Recovery). Mapeando para '12.1' (Android 12.1 para Exynos 850)."
+            echo "AVISO: manifest '17.0' não existe; mapeando para '12.1'."
             CLEAN_BRANCH="12.1"
           fi
-          
+
           case "$CLEAN_BRANCH" in
-            12.1|16.0|14.1|11.0) ;;
+            16.0|14.1|12.1) ;;
+            11.0)
+              echo "AVISO: manifest 11.0 não está na lista padrão; usando mesmo assim."
+              ;;
             *)
-              echo "Branch '$CLEAN_BRANCH' não é suportada diretamente pelo OrangeFox. Usando manifest estável '12.1'."
-              CLEAN_BRANCH="12.1"
+              echo "Branch '$CLEAN_BRANCH' não suportada. Usando manifest padrão '16.0'."
+              CLEAN_BRANCH="16.0"
               ;;
           esac
           
@@ -226,7 +229,7 @@ jobs:
           mkdir -p "$DIST_DIR"
 
           BUILD_DATE=$(date -u +%Y%m%d-%H%M)
-          ARCHIVE_BASE="OrangeFox-R17.0-Unofficial-a12s-A12.1-${BUILD_DATE}"
+          ARCHIVE_BASE="OrangeFox-R17.0-Unofficial-a12s-A${MANIFEST_BRANCH}-${BUILD_DATE}"
 
           if ls "$OUT_DIR"/OrangeFox-*.zip 1>/dev/null 2>&1; then
             cp "$OUT_DIR"/OrangeFox-*.zip "$DIST_DIR/"
@@ -248,7 +251,7 @@ jobs:
       - name: Enviar artefatos para o GitHub Actions
         uses: actions/upload-artifact@v4
         with:
-          name: OrangeFox-R17.0-a12s-A12.1-${{ github.run_number }}
+          name: OrangeFox-R17.0-a12s-A${{ env.EFFECTIVE_MANIFEST_BRANCH }}-${{ github.run_number }}
           path: ${{ github.workspace }}/dist/*
           retention-days: 30
 
@@ -271,7 +274,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ steps.release_meta.outputs.tag }}
-          name: OrangeFox R17.0 · a12s (Android 12.1) — Build #${{ github.run_number }}
+          name: OrangeFox R17.0 · a12s (fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}) — Build #${{ github.run_number }}
           prerelease: ${{ steps.release_meta.outputs.prerelease }}
           draft: ${{ steps.release_meta.outputs.draft }}
           generate_release_notes: true
@@ -280,13 +283,13 @@ jobs:
           body: |
             ## OrangeFox Recovery R17.0 — Samsung Galaxy A12s (`a12s` / SM-A127F)
 
-            Compilação automatizada baseada no **OrangeFox Recovery** (Manifest `${{ env.EFFECTIVE_MANIFEST_BRANCH }}`) a partir do device tree `twrpdtgen/android_device_samsung_a12s`.
+            Compilação automatizada baseada no **OrangeFox Recovery** (Manifest `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`) a partir do device tree `twrpdtgen/android_device_samsung_a12s`.
 
             ### Especificações da Build
             - **Dispositivo:** Samsung Galaxy A12s (`a12s` / SM-A127F · exynos850)
             - **Versão OrangeFox:** R17.0 (Unofficial)
-            - **Manifest OrangeFox:** `${{ env.EFFECTIVE_MANIFEST_BRANCH }}`
-            - **Alvo:** `recovery` (`twrp_a12s-eng`)
+            - **Manifest OrangeFox:** `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`
+            - **Alvo:** `${{ github.event.inputs.build_target || 'recovery' }}` (`fox_a12s-${{ github.event.inputs.build_variant || 'eng' }}`)
             - **Maintainer:** ${{ github.event.inputs.maintainer || 'a12s-builder' }}
             - **Commit:** `${{ github.sha }}`
 

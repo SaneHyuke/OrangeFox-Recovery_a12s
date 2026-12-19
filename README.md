@@ -1,8 +1,18 @@
 # OrangeFox Recovery R17.0 — Samsung Galaxy A12s (`a12s`)
 
-Automação de compilação do **OrangeFox Recovery R17.0** para o **Samsung Galaxy A12s (SM-A127F · exynos850)**, utilizando o sync oficial do OrangeFox (`gitlab.com/OrangeFox/sync.git`) e o device tree [`twrpdtgen/android_device_samsung_a12s`](https://github.com/SaneHyuke/android_device_samsung_a127x.git).
+Automação de compilação do **OrangeFox Recovery R17.0** para o **Samsung Galaxy A12s (SM-A127F · exynos850)**, usando o sync oficial do OrangeFox (`gitlab.com/OrangeFox/sync.git`) e o device tree [`android_device_samsung_a127x`](https://github.com/SaneHyuke/android_device_samsung_a127x.git).
 
-## Estrutura Gerada
+## Manifests suportados
+
+O workflow usa os manifests do OrangeFox no formato:
+
+- `fox_16.0`
+- `fox_14.1`
+- `fox_12.1`
+
+> Para o SM-A127F (Exynos 850), `fox_12.1` costuma ser a base mais compatível com a device tree atual. `fox_16.0`/`fox_14.1` podem exigir ajustes adicionais na árvore do dispositivo.
+
+## Estrutura
 
 ```text
 .
@@ -18,7 +28,17 @@ Automação de compilação do **OrangeFox Recovery R17.0** para o **Samsung Gal
     └── convert-twrp-to-fox.sh
 ```
 
-## Como Executar no GitHub
+## Como executar no GitHub
 
-1. Envie todos os arquivos deste pacote para a branch `main` do seu repositório.
-2. Na aba **Actions**, selecione **OrangeFox R17.0 Build (a12s · Android 12.1)** e clique em **Run workflow** (escolhendo o branch manifest `12.1`).
+1. Envie os arquivos para a branch `main`.
+2. Abra **Actions** → **OrangeFox R17.0 Build (a12s)** → **Run workflow**.
+3. Selecione o `manifest_branch` (`fox_16.0`, `fox_14.1` ou `fox_12.1`) e os demais parâmetros.
+4. Aguarde a compilação. Os artefatos ficam no run (Artifacts) e também são publicados em Release (conforme `release_channel`).
+
+## O que o workflow faz
+
+- Faz sync do manifest OrangeFox via `orangefox_sync.sh --branch <12.1|14.1|16.0>`.
+- Clona a device tree base e aplica os overlays OrangeFox (`scripts/convert-twrp-to-fox.sh`).
+- Faz `lunch` do produto `fox_a12s` (com fallback de formato para manifests AOSP 14+).
+- Compila `recoveryimage` (ou `bootimage`/`vendorbootimage`) com paralelismo limitado para reduzir OOM.
+- Empacota `OrangeFox-*.zip`, `recovery.img`, `*-odin.tar` e `SHA256SUMS.txt`.
