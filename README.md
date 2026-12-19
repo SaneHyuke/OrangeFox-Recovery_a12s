@@ -1,6 +1,6 @@
 # OrangeFox Recovery — Samsung Galaxy A12s (`a12s`)
 
-Automação de compilação do **OrangeFox Recovery** para o **Samsung Galaxy A12s (SM-A127F · exynos850)**, usando o sync oficial do OrangeFox (`gitlab.com/OrangeFox/sync.git`) e o device tree [`android_device_samsung_a127x`](https://github.com/SaneHyuke/android_device_samsung_a127x.git).
+Automação de compilação do **OrangeFox Recovery** para o **Samsung Galaxy A12s (SM-A127F · exynos850)**, usando os manifests oficiais do OrangeFox ([`OrangeFox/Manifest.git`](https://gitlab.com/OrangeFox/Manifest.git) para `fox_16.0`; `OrangeFox/sync.git` para `fox_14.1`/`fox_12.1`) e o device tree [`android_device_samsung_a127x`](https://github.com/SaneHyuke/android_device_samsung_a127x.git).
 
 ## Manifests suportados
 
@@ -37,7 +37,7 @@ O workflow usa os manifests do OrangeFox no formato:
 
 ## O que o workflow faz
 
-- Faz sync do manifest OrangeFox via `orangefox_sync.sh --branch <12.1|14.1|16.0>`.
+- Sincroniza o manifest: `repo init -u https://gitlab.com/OrangeFox/Manifest.git -b fox_16.0` para `fox_16.0`; para `fox_14.1`/`fox_12.1`, usa `orangefox_sync.sh --branch <14.1|12.1>` (minimal-manifest da TWRP + patches).
 - Clona a device tree base e aplica os overlays OrangeFox (`scripts/convert-twrp-to-fox.sh`).
 - Faz `lunch` do produto `fox_a12s` (com fallback de formato para manifests AOSP 14+).
 - Compila `recoveryimage` (ou `bootimage`/`vendorbootimage`) com paralelismo limitado para reduzir OOM.

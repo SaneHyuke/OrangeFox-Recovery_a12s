@@ -141,9 +141,20 @@ jobs:
           echo "EFFECTIVE_MANIFEST_BRANCH=$CLEAN_BRANCH" >> $GITHUB_ENV
           FOX_DIR="${{ github.workspace }}/OrangeFox/fox_$CLEAN_BRANCH"
           
-          git clone https://gitlab.com/OrangeFox/sync.git -b master
-          cd sync
-          ./orangefox_sync.sh --path "$FOX_DIR" --branch "$CLEAN_BRANCH"
+          # fox_16.0: manifest completo oficial (git@gitlab.com:OrangeFox/Manifest.git via HTTPS no CI)
+          # fox_14.1/fox_12.1: minimal-manifest da TWRP + patches/clones via orangefox_sync.sh
+          # (não existem branches fox_14.1/fox_12.1 no repositório Manifest.git)
+          if [ "$CLEAN_BRANCH" = "16.0" ]; then
+            echo "Sincronizando manifest completo fox_16.0 de https://gitlab.com/OrangeFox/Manifest.git ..."
+            mkdir -p "$FOX_DIR"
+            cd "$FOX_DIR"
+            repo init --depth=1 -u https://gitlab.com/OrangeFox/Manifest.git -b fox_16.0
+            repo sync -c -j4 --no-clone-bundle --no-tags
+          else
+            git clone https://gitlab.com/OrangeFox/sync.git -b master
+            cd sync
+            ./orangefox_sync.sh --path "$FOX_DIR" --branch "$CLEAN_BRANCH"
+          fi
           
           if [ ! -f "$FOX_DIR/build/envsetup.sh" ]; then
             echo "ERRO: O OrangeFox sync não produziu build/envsetup.sh em $FOX_DIR."
