@@ -110,6 +110,16 @@ jobs:
           sed -i 's/cd -/cd ../g' setup/install_android_sdk.sh
           sudo bash setup/install_android_sdk.sh
 
+      - name: Configurar credencial do GitLab (opcional)
+        if: ${{ secrets.GITLAB_TOKEN != '' }}
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          # Sem isto, clones HTTPS anônimos de projetos do GitLab no runner
+          # podem falhar com: could not read Username for 'https://gitlab.com'
+          git config --global url."https://oauth2:${GITLAB_TOKEN}@gitlab.com/".insteadOf "https://gitlab.com/"
+          echo "Credencial GitLab configurada para clones HTTPS."
+
       - name: Sincronizar Manifest Oficial OrangeFox
         run: |
           mkdir -p "${{ github.workspace }}/OrangeFox"
