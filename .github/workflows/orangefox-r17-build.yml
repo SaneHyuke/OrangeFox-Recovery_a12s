@@ -1,4 +1,4 @@
-name: OrangeFox R17.0 Build (a12s)
+name: OrangeFox Recovery Build (a12s)
 
 on:
   workflow_dispatch:
@@ -76,8 +76,8 @@ env:
   LC_ALL: C
 
 jobs:
-  build-orangefox-r17:
-    name: Compilar OrangeFox R17.0 (a12s) por ${{ github.actor }}
+  build-orangefox:
+    name: Compilar OrangeFox (a12s) por ${{ github.actor }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
@@ -165,7 +165,7 @@ jobs:
             "$DEVICE_TREE_BRANCH" \
             "${{ github.workspace }}/device/samsung/a12s"
 
-      - name: Compilar OrangeFox R17.0 (recoveryimage)
+      - name: Compilar OrangeFox (recoveryimage)
         run: |
           MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
           FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
