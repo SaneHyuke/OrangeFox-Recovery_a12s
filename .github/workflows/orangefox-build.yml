@@ -141,14 +141,15 @@ jobs:
           echo "EFFECTIVE_MANIFEST_BRANCH=$CLEAN_BRANCH" >> $GITHUB_ENV
           FOX_DIR="${{ github.workspace }}/OrangeFox/fox_$CLEAN_BRANCH"
           
-          # fox_16.0: manifest completo oficial (git@gitlab.com:OrangeFox/Manifest.git via HTTPS no CI)
+          # fox_16.0: manifest completo oficial, espelhado em https://github.com/SaneHyuke/OrangeFox_Sync
+          # (upstream: git@gitlab.com:OrangeFox/Manifest.git)
           # fox_14.1/fox_12.1: minimal-manifest da TWRP + patches/clones via orangefox_sync.sh
           # (não existem branches fox_14.1/fox_12.1 no repositório Manifest.git)
           if [ "$CLEAN_BRANCH" = "16.0" ]; then
-            echo "Sincronizando manifest completo fox_16.0 de https://gitlab.com/OrangeFox/Manifest.git ..."
+            echo "Sincronizando manifest completo fox_16.0 de https://github.com/SaneHyuke/OrangeFox_Sync ..."
             mkdir -p "$FOX_DIR"
             cd "$FOX_DIR"
-            repo init --depth=1 -u https://gitlab.com/OrangeFox/Manifest.git -b fox_16.0
+            repo init --depth=1 -u https://github.com/SaneHyuke/OrangeFox_Sync.git -b fox_16.0
             repo sync -c -j4 --no-clone-bundle --no-tags
           else
             git clone https://gitlab.com/OrangeFox/sync.git -b master
