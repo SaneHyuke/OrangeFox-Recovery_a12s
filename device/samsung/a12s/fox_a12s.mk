@@ -29,7 +29,7 @@ PRODUCT_GMS_CLIENTID_BASE := android-samsung
 # Flags de compatibilidade OrangeFox R17.0
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.orangefox.version=R17.0 \
-    ro.orangefox.maintainer=a12s-builder
+    ro.orangefox.maintainer=SaneHyuke
 
 # Fix Soong Android 16 (CrashRecovery APEX systemserverclasspath-fragment)
 ifneq ($(wildcard prebuilts/module_sdk/CrashRecovery/current/Android.bp),)

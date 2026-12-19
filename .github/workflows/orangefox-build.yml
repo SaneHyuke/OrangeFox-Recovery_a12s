@@ -42,7 +42,7 @@ on:
       maintainer:
         description: 'Nome do Maintainer'
         required: true
-        default: 'a12s-builder'
+        default: 'SaneHyuke'
         type: string
       release_channel:
         description: 'Tipo de publicação da Release'
@@ -71,7 +71,7 @@ concurrency:
 env:
   FOX_BUILD_DEVICE: a12s
   FOX_BUILD_TYPE: Unofficial
-  OF_MAINTAINER: ${{ github.event.inputs.maintainer || 'a12s-builder' }}
+  OF_MAINTAINER: ${{ github.event.inputs.maintainer || 'SaneHyuke' }}
   ALLOW_MISSING_DEPENDENCIES: "true"
   LC_ALL: C
 
@@ -114,8 +114,8 @@ jobs:
         run: |
           mkdir -p "${{ github.workspace }}/OrangeFox"
           cd "${{ github.workspace }}/OrangeFox"
-          git config --global user.name "a12s-builder"
-          git config --global user.email "a12s-builder@users.noreply.github.com"
+          git config --global user.name "SaneHyuke"
+          git config --global user.email "SaneHyuke@users.noreply.github.com"
           
           RAW_BRANCH="${{ github.event.inputs.manifest_branch || 'fox_16.0' }}"
           CLEAN_BRANCH="${RAW_BRANCH#fox_}"
@@ -185,7 +185,7 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true
           export BOARD_RAMDISK_USE_LZMA=true
           export FOX_BUILD_TYPE="Unofficial"
-          export OF_MAINTAINER="${{ github.event.inputs.maintainer || 'a12s-builder' }}"
+          export OF_MAINTAINER="${{ github.event.inputs.maintainer || 'SaneHyuke' }}"
           export TW_DEVICE_VERSION="R17.0-A17"
           # FOX_VERSION é obsoleto no OrangeFox 12.1+ (usar FOX_MAINTAINER_PATCH_VERSION no vendorsetup)
           unset FOX_VERSION
@@ -290,7 +290,7 @@ jobs:
             - **Versão OrangeFox:** R17.0 (Unofficial)
             - **Manifest OrangeFox:** `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`
             - **Alvo:** `${{ github.event.inputs.build_target || 'recovery' }}` (`fox_a12s-${{ github.event.inputs.build_variant || 'eng' }}`)
-            - **Maintainer:** ${{ github.event.inputs.maintainer || 'a12s-builder' }}
+            - **Maintainer:** ${{ github.event.inputs.maintainer || 'SaneHyuke' }}
             - **Commit:** `${{ github.sha }}`
 
             ### Artefatos Incluídos

@@ -12,7 +12,7 @@ TARGET_RECOVERY_DEVICE_MODULES += libion
 # Informações da Build OrangeFox R17.0
 FOX_MAINTAINER_PATCH_VERSION := 1
 FOX_BUILD_TYPE := Unofficial
-OF_MAINTAINER := a12s-builder
+OF_MAINTAINER := SaneHyuke
 TW_DEVICE_VERSION := R17.0-A17
 
 # Geometria da Tela e Notch (Samsung Galaxy A12s — 720x1600)
