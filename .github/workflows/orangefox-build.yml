@@ -165,6 +165,18 @@ jobs:
             "$DEVICE_TREE_BRANCH" \
             "${{ github.workspace }}/device/samsung/a12s"
 
+      - name: Aplicar patches de compatibilidade do manifest
+        run: |
+          MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
+          FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
+
+          # fox_16.0: workaround para sepolicy quebrado no upstream
+          F="$FOX_SRC/system/sepolicy/vendor/hal_hwcrypto_default.te"
+          if [ -f "$F" ] && grep -q "typeattribute hal_hwcrypto_default hal_hwcrypto_server;" "$F"; then
+            echo "Aplicando workaround: removendo atributo hal_hwcrypto_server não declarado em $F"
+            sed -i '/typeattribute hal_hwcrypto_default hal_hwcrypto_server;/d' "$F"
+          fi
+
       - name: Compilar OrangeFox (recoveryimage)
         run: |
           MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
