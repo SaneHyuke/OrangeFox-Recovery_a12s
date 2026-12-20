@@ -25,7 +25,7 @@ if [ "$1" = "$FDEVICE" ] || [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
   export OF_TARGET_DEVICES="a12s"
   export FOX_MAINTAINER_PATCH_VERSION="1"
   export FOX_BUILD_TYPE="Unofficial"
-  export OF_MAINTAINER="a12s-builder"
+  export OF_MAINTAINER="SaneHyuke"
   export TW_DEVICE_VERSION="R17.0-A17"
   export OF_SCREEN_H=1600
   export OF_STATUS_H=80
