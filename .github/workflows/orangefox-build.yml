@@ -201,10 +201,13 @@ jobs:
           # do board API 202504 (starting_at_board_api), com o complemento em
           # private/attributes (until_board_api). Desembrulhar o public causa
           # "Duplicate declaration" no plat_sepolicy (run 50556738991).
-          # O vendor/hal_hwcrypto_default.te usa o HAL sem guarda e quebra o
-          # vendor_sepolicy quando o board API é < 202504 (a12s). A correção,
-          # igual à de vendor/hal_mediaquality_default.te, é envelopar o
-          # arquivo inteiro em starting_at_board_api(202504, ...).
+          # O vendor/hal_hwcrypto_default.te usa os atributos do HAL sem guarda
+          # e quebra o vendor_sepolicy quando o board API é < 202504 (a12s).
+          # Envelopar o arquivo inteiro também não funciona: apaga os tipos
+          # usados no file_contexts (hal_hwcrypto_default_exec). Correção
+          # cirúrgica: manter os type incondicionais, trocar hal_server_domain
+          # só pelo typeattribute halserverdomain (incondicional) e guardar
+          # apenas as linhas binder_call/hal_attribute_service/binder_use.
           FOX_SRC="$FOX_SRC" python3 - <<'PYEOF'
           import os, sys
           fox_src = os.environ.get("FOX_SRC", "")
@@ -217,25 +220,47 @@ jobs:
               sys.exit(1)
           with open(path) as f:
               content = f.read()
-          if content.lstrip().startswith("starting_at_board_api(202504,"):
-              print(f"WORKAROUND OK: {path} já estava envelopado")
+          if "typeattribute hal_hwcrypto_default halserverdomain;" in content:
+              print(f"WORKAROUND OK: {path} já estava corrigido")
           elif "hal_hwcrypto" not in content:
               print(f"WORKAROUND OK: {path} sem referências a hal_hwcrypto, nada a fazer")
           else:
-              if "`" in content or "'" in content:
-                  print("ERRO WORKAROUND: conteúdo contém aspas m4 (` ou '), envelopamento inseguro")
+              old_domain = "hal_server_domain(hal_hwcrypto_default, hal_hwcrypto)"
+              old_block = ("binder_call(hal_hwcrypto_client, hal_hwcrypto_server);\n"
+                           "hal_attribute_service(hal_hwcrypto, hal_hwcrypto_service);\n"
+                           "binder_use(hal_hwcrypto_server);")
+              if old_domain not in content or old_block not in content:
+                  print("ERRO WORKAROUND: padrão esperado não encontrado em", path)
+                  print("--- conteúdo atual ---")
+                  print(content)
                   sys.exit(1)
-              wrapped = "starting_at_board_api(202504, `\n" + content.rstrip() + "\n')\n"
+              new_content = content.replace(
+                  old_domain,
+                  "typeattribute hal_hwcrypto_default halserverdomain;")
+              new_content = new_content.replace(
+                  old_block,
+                  "starting_at_board_api(202504, `\n" + old_block + "\n')")
               with open(path, "w") as f:
-                  f.write(wrapped)
-              print(f"WORKAROUND OK: {path} envelopado em starting_at_board_api(202504, ...)")
+                  f.write(new_content)
+              print(f"WORKAROUND OK: {path} corrigido (types incondicionais, binder/service sob starting_at_board_api)")
           # Verificação explícita (falha alto em vez de compilar 1h à toa)
           with open(path) as f:
               check = f.read()
-          if not (check.lstrip().startswith("starting_at_board_api(202504,") and "hal_server_domain(hal_hwcrypto_default, hal_hwcrypto)" in check):
-              print("ERRO WORKAROUND: verificação falhou, envelopamento inválido")
+          required = [
+              "type hal_hwcrypto_default, domain;",
+              "type hal_hwcrypto_default_exec, exec_type, vendor_file_type, file_type;",
+              "typeattribute hal_hwcrypto_default halserverdomain;",
+              "starting_at_board_api(202504, `",
+              "binder_call(hal_hwcrypto_client, hal_hwcrypto_server);",
+          ]
+          missing = [r for r in required if r not in check]
+          if missing:
+              print("ERRO WORKAROUND: verificação falhou, faltando:", missing)
               sys.exit(1)
-          print("WORKAROUND VERIFICADO: primeira linha:", check.lstrip().splitlines()[0].strip())
+          if "hal_server_domain(hal_hwcrypto_default, hal_hwcrypto)" in check:
+              print("ERRO WORKAROUND: hal_server_domain sem guarda ainda presente")
+              sys.exit(1)
+          print("WORKAROUND VERIFICADO: types mantidos, atributos sob starting_at_board_api(202504)")
           PYEOF
 
       - name: Compilar OrangeFox (recoveryimage)
