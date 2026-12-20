@@ -288,17 +288,25 @@ jobs:
           source build/envsetup.sh
           set -e
 
-          # Android <14: <product>-<variant> ; Android 14+: <product>-<release>-<variant>
-          lunch "fox_a12s-${VARIANT}" \
-            || lunch "fox_a12s-ap2a-${VARIANT}" \
-            || lunch "fox_a12s-ap3a-${VARIANT}" \
-            || lunch "fox_a12s-ap4a-${VARIANT}" \
-            || lunch "fox_a12s-bp1a-${VARIANT}" \
-            || lunch "fox_a12s-bp2a-${VARIANT}" \
-            || lunch "fox_a12s-trunk_staging-${VARIANT}" \
-            || lunch "twrp_a12s-${VARIANT}" \
-            || lunch "twrp_a12s-ap2a-${VARIANT}" \
-            || lunch "omni_a12s-${VARIANT}"
+          # Ordem por manifest (evita "Invalid lunch combo" no fox_16.0):
+          # 16.0 usa release bp* (BUILD_ID BP2A), 14.1 usa ap2a, 12.1 usa legado <product>-<variant>
+          echo "Lunch para manifest $MANIFEST_BRANCH (variant=$VARIANT)"
+          if [ "$MANIFEST_BRANCH" = "16.0" ]; then
+            lunch "fox_a12s-bp2a-${VARIANT}" \
+              || lunch "fox_a12s-bp1a-${VARIANT}" \
+              || lunch "fox_a12s-ap4a-${VARIANT}" \
+              || lunch "fox_a12s-ap3a-${VARIANT}" \
+              || lunch "fox_a12s-ap2a-${VARIANT}" \
+              || lunch "fox_a12s-trunk_staging-${VARIANT}" \
+              || lunch "fox_a12s-${VARIANT}"
+          elif [ "$MANIFEST_BRANCH" = "14.1" ]; then
+            lunch "fox_a12s-ap2a-${VARIANT}" \
+              || lunch "fox_a12s-${VARIANT}"
+          else
+            lunch "fox_a12s-${VARIANT}" \
+              || lunch "twrp_a12s-${VARIANT}" \
+              || lunch "omni_a12s-${VARIANT}"
+          fi
 
           JOBS="$(nproc --all)"
           if [ "$JOBS" -gt 2 ]; then JOBS=2; fi
