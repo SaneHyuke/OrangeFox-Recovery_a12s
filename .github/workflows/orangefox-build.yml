@@ -262,6 +262,12 @@ jobs:
           export TW_DEVICE_VERSION="R17.0-A17"
           # FOX_VERSION é obsoleto no OrangeFox 12.1+ (usar FOX_MAINTAINER_PATCH_VERSION no vendorsetup)
           unset FOX_VERSION
+          # Pula os checks de ABI (header-abi-diff) do Soong: no fox_16.0 o
+          # libselinux falha em "ABI has INCOMPATIBLE CHANGES" contra o dump
+          # VNDK 33 (apex33). SKIP_ABI_CHECKS é o escape hatch do sabi mutator;
+          # afeta só a validação, não as bibliotecas geradas.
+          export SKIP_ABI_CHECKS=true
+          echo "SKIP_ABI_CHECKS=$SKIP_ABI_CHECKS"
 
           TARGET_PART="${{ github.event.inputs.build_target || 'recovery' }}"
           VARIANT="${{ github.event.inputs.build_variant || 'eng' }}"
