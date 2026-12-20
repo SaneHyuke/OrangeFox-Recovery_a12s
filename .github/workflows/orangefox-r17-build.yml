@@ -94,7 +94,7 @@ jobs:
       - name: Configurar Swap (24 GB)
         uses: pierotofy/set-swap-space@master
         with:
-          swap-size-gb: 24
+          swap-size-gb: 16
 
       - name: Configurar ambiente de build OrangeFox
         run: |
@@ -259,10 +259,7 @@ jobs:
 
           cd "$FOX_SRC"
 
-          export USE_CCACHE=1
-          export CCACHE_EXEC=$(which ccache)
-          ccache -M 10G
-          ccache -z
+          export USE_CCACHE=0
 
           export ALLOW_MISSING_DEPENDENCIES=true
           export BOARD_RAMDISK_USE_LZMA=true
