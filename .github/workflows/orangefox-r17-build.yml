@@ -1,0 +1,383 @@
+name: OrangeFox Recovery Build (a12s)
+
+on:
+  workflow_dispatch:
+    inputs:
+      manifest_branch:
+        description: 'Branch do manifest OrangeFox (fox_12.1, fox_14.1, fox_16.0)'
+        required: true
+        default: 'fox_16.0'
+        type: choice
+        options:
+          - 'fox_14.1'
+          - 'fox_12.1'
+          - 'fox_16.0'
+      device_tree_url:
+        description: 'URL do device tree base (twrpdtgen)'
+        required: true
+        default: 'https://github.com/SaneHyuke/android_device_samsung_a127x.git'
+        type: string
+      device_tree_branch:
+        description: 'Branch do device tree'
+        required: true
+        default: 'fox_16.0'
+        type: string
+      build_target:
+        description: 'Alvo de compilação'
+        required: true
+        default: 'recovery'
+        type: choice
+        options:
+          - recovery
+          - boot
+          - vendor_boot
+      build_variant:
+        description: 'Variante lunch'
+        required: true
+        default: 'eng'
+        type: choice
+        options:
+          - eng
+          - userdebug
+      maintainer:
+        description: 'Nome do Maintainer'
+        required: true
+        default: 'a12s-builder'
+        type: string
+      release_channel:
+        description: 'Tipo de publicação da Release'
+        required: true
+        default: 'prerelease'
+        type: choice
+        options:
+          - prerelease
+          - release
+          - draft
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'R17.0-*'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: orangefox-a12s-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FOX_BUILD_DEVICE: a12s
+  FOX_BUILD_TYPE: Unofficial
+  OF_MAINTAINER: ${{ github.event.inputs.maintainer || 'a12s-builder' }}
+  ALLOW_MISSING_DEPENDENCIES: "true"
+  LC_ALL: C
+
+jobs:
+  build-orangefox:
+    name: Compilar OrangeFox (a12s) por ${{ github.actor }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout do repositório de automação
+        uses: actions/checkout@v4
+        with:
+          submodules: "recursive"
+          fetch-depth: 0
+
+      - name: Limpeza de espaço em disco (slimhub)
+        uses: rokibhasansagar/slimhub_actions@main
+
+      - name: Configurar Swap (24 GB)
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 16
+
+      - name: Configurar ambiente de build OrangeFox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl git aria2 lz4 gzip lzma nodejs
+          rm -rf /tmp/ofox_scripts
+          git clone --depth=1 https://gitlab.com/OrangeFox/misc/scripts /tmp/ofox_scripts
+          cd /tmp/ofox_scripts
+          sudo bash setup/android_build_env.sh
+          sed -i 's/cd -/cd ../g' setup/install_android_sdk.sh
+          sudo bash setup/install_android_sdk.sh
+          cd "${{ github.workspace }}"
+          rm -rf /tmp/ofox_scripts
+
+      - name: Configurar credencial do GitLab (opcional)
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          if [ -z "${GITLAB_TOKEN}" ]; then
+            echo "Secret GITLAB_TOKEN não definido; seguirei com clones anônimos."
+            exit 0
+          fi
+          git config --global url."https://oauth2:${GITLAB_TOKEN}@gitlab.com/".insteadOf "https://gitlab.com/"
+          echo "Credencial GitLab configurada para clones HTTPS."
+
+      - name: Sincronizar Manifest Oficial OrangeFox
+        run: |
+          mkdir -p "${{ github.workspace }}/OrangeFox"
+          cd "${{ github.workspace }}/OrangeFox"
+          git config --global user.name "a12s-builder"
+          git config --global user.email "a12s-builder@users.noreply.github.com"
+
+          RAW_BRANCH="${{ github.event.inputs.manifest_branch || 'fox_16.0' }}"
+          CLEAN_BRANCH="${RAW_BRANCH#fox_}"
+
+          # Compatibilidade: valores antigos/inválidos
+          if [ "$CLEAN_BRANCH" = "17.0" ] || [ "$CLEAN_BRANCH" = "17" ]; then
+            echo "AVISO: manifest '17.0' não existe; mapeando para '12.1'."
+            CLEAN_BRANCH="12.1"
+          fi
+
+          case "$CLEAN_BRANCH" in
+            16.0|14.1|12.1) ;;
+            11.0)
+              echo "AVISO: manifest 11.0 não está na lista padrão; usando mesmo assim."
+              ;;
+            *)
+              echo "Branch '$CLEAN_BRANCH' não suportada. Usando manifest padrão '14.1'."
+              CLEAN_BRANCH="14.1"
+              ;;
+          esac
+
+          echo "EFFECTIVE_MANIFEST_BRANCH=$CLEAN_BRANCH" >> $GITHUB_ENV
+          FOX_DIR="${{ github.workspace }}/OrangeFox/fox_$CLEAN_BRANCH"
+
+          if [ "$CLEAN_BRANCH" = "16.0" ]; then
+            echo "Sincronizando manifest completo fox_16.0 de https://github.com/SaneHyuke/OrangeFox_Sync ..."
+            mkdir -p "$FOX_DIR"
+            cd "$FOX_DIR"
+            repo init --depth=1 -u https://github.com/SaneHyuke/OrangeFox_Sync.git -b fox_16.0
+            repo sync -c -j4 --no-clone-bundle --no-tags
+          else
+            git clone --depth=1 https://gitlab.com/OrangeFox/sync.git -b master
+            cd sync
+            ./orangefox_sync.sh --path "$FOX_DIR" --branch "$CLEAN_BRANCH"
+          fi
+
+          if [ ! -f "$FOX_DIR/build/envsetup.sh" ]; then
+            echo "ERRO: O OrangeFox sync não produziu build/envsetup.sh em $FOX_DIR."
+            echo "Listando conteúdo de OrangeFox:"
+            ls -la "${{ github.workspace }}/OrangeFox" || true
+            exit 1
+          fi
+
+          echo "=== Espaço em disco após sync ==="
+          df -h
+
+      - name: Clonar e converter Device Tree (a12s)
+        run: |
+          MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
+          FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
+          chmod +x "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh"
+          DEVICE_TREE_URL="${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/android_device_samsung_a127x.git' }}"
+          DEVICE_TREE_BRANCH="${{ github.event.inputs.device_tree_branch || 'fox_16.0' }}"
+          "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh" \
+            "$FOX_SRC" \
+            "$DEVICE_TREE_URL" \
+            "$DEVICE_TREE_BRANCH" \
+            "${{ github.workspace }}/device/samsung/a12s"
+
+      - name: Aplicar patches de compatibilidade do manifest
+        run: |
+          MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
+          FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
+
+          # fox_16.0: workaround cirúrgico para sepolicy quebrado no upstream.
+          # Mantém os types incondicionais (file_contexts) e guarda binder/service
+          # sob starting_at_board_api(202504) para board API < 202504 (a12s).
+          FOX_SRC="$FOX_SRC" python3 - <<'PYEOF'
+          import os, sys
+          fox_src = os.environ.get("FOX_SRC", "")
+          if not fox_src.rstrip("/").endswith("fox_16.0"):
+              print(f"WORKAROUND: manifest não é fox_16.0 ({fox_src}), nada a aplicar")
+              sys.exit(0)
+          path = os.path.join(fox_src, "system/sepolicy/vendor/hal_hwcrypto_default.te")
+          if not os.path.isfile(path):
+              print(f"ERRO WORKAROUND: arquivo não encontrado: {path}")
+              sys.exit(1)
+          with open(path) as f:
+              content = f.read()
+          if "typeattribute hal_hwcrypto_default halserverdomain;" in content:
+              print(f"WORKAROUND OK: {path} já estava corrigido")
+          elif "hal_hwcrypto" not in content:
+              print(f"WORKAROUND OK: {path} sem referências a hal_hwcrypto, nada a fazer")
+          else:
+              old_domain = "hal_server_domain(hal_hwcrypto_default, hal_hwcrypto)"
+              old_block = ("binder_call(hal_hwcrypto_client, hal_hwcrypto_server);\n"
+                           "hal_attribute_service(hal_hwcrypto, hal_hwcrypto_service);\n"
+                           "binder_use(hal_hwcrypto_server);")
+              if old_domain not in content or old_block not in content:
+                  print("ERRO WORKAROUND: padrão esperado não encontrado em", path)
+                  print("--- conteúdo atual ---")
+                  print(content)
+                  sys.exit(1)
+              new_content = content.replace(
+                  old_domain,
+                  "typeattribute hal_hwcrypto_default halserverdomain;")
+              new_content = new_content.replace(
+                  old_block,
+                  "starting_at_board_api(202504, `\n" + old_block + "\n')")
+              with open(path, "w") as f:
+                  f.write(new_content)
+              print(f"WORKAROUND OK: {path} corrigido (types incondicionais, binder/service sob starting_at_board_api)")
+          with open(path) as f:
+              check = f.read()
+          required = [
+              "type hal_hwcrypto_default, domain;",
+              "type hal_hwcrypto_default_exec, exec_type, vendor_file_type, file_type;",
+              "typeattribute hal_hwcrypto_default halserverdomain;",
+              "starting_at_board_api(202504, `",
+              "binder_call(hal_hwcrypto_client, hal_hwcrypto_server);",
+          ]
+          missing = [r for r in required if r not in check]
+          if missing:
+              print("ERRO WORKAROUND: verificação falhou, faltando:", missing)
+              sys.exit(1)
+          if "hal_server_domain(hal_hwcrypto_default, hal_hwcrypto)" in check:
+              print("ERRO WORKAROUND: hal_server_domain sem guarda ainda presente")
+              sys.exit(1)
+          print("WORKAROUND VERIFICADO: types mantidos, atributos sob starting_at_board_api(202504)")
+          PYEOF
+
+      - name: Compilar OrangeFox (recoveryimage)
+        run: |
+          MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
+          FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
+
+          if [ ! -f "$FOX_SRC/build/envsetup.sh" ]; then
+            echo "ERRO FATAL: $FOX_SRC/build/envsetup.sh não existe! Verifique se a etapa de sincronização foi concluída com sucesso."
+            exit 1
+          fi
+
+          cd "$FOX_SRC"
+
+          export USE_CCACHE=0
+
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export BOARD_RAMDISK_USE_LZMA=true
+          export FOX_BUILD_TYPE="Unofficial"
+          export OF_MAINTAINER="${{ github.event.inputs.maintainer || 'a12s-builder' }}"
+          export TW_DEVICE_VERSION="R17.0-A17"
+          # FOX_VERSION é obsoleto no OrangeFox 12.1+ (usar FOX_MAINTAINER_PATCH_VERSION no vendorsetup)
+          unset FOX_VERSION
+          # Pula checks de ABI (header-abi-diff) do Soong no fox_16.0 (libselinux vs VNDK 33)
+          export SKIP_ABI_CHECKS=true
+          echo "SKIP_ABI_CHECKS=$SKIP_ABI_CHECKS"
+
+          TARGET_PART="${{ github.event.inputs.build_target || 'recovery' }}"
+          VARIANT="${{ github.event.inputs.build_variant || 'eng' }}"
+          case "$TARGET_PART" in
+            boot) MAKE_CMD="bootimage" ;;
+            vendor_boot) MAKE_CMD="vendorbootimage" ;;
+            *) MAKE_CMD="recoveryimage" ;;
+          esac
+
+          echo "=== Memória e disco antes da compilação ==="
+          free -h
+          df -h
+
+          set +ue
+          source build/envsetup.sh
+          set -e
+
+          # Android <14: <product>-<variant> ; Android 14+: <product>-<release>-<variant>
+          lunch "fox_a12s-${VARIANT}" \
+            || lunch "fox_a12s-ap2a-${VARIANT}" \
+            || lunch "fox_a12s-ap3a-${VARIANT}" \
+            || lunch "fox_a12s-ap4a-${VARIANT}" \
+            || lunch "fox_a12s-bp1a-${VARIANT}" \
+            || lunch "fox_a12s-bp2a-${VARIANT}" \
+            || lunch "fox_a12s-trunk_staging-${VARIANT}" \
+            || lunch "twrp_a12s-${VARIANT}" \
+            || lunch "twrp_a12s-ap2a-${VARIANT}" \
+            || lunch "omni_a12s-${VARIANT}"
+
+          JOBS="$(nproc --all)"
+          if [ "$JOBS" -gt 2 ]; then JOBS=2; fi
+          echo "Usando JOBS=$JOBS (limite para reduzir OOM no runner)"
+          mka adbd "$MAKE_CMD" -j"$JOBS"
+
+      - name: Empacotar artefatos e gerar checksums
+        run: |
+          MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
+          FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
+          OUT_DIR="$FOX_SRC/out/target/product/a12s"
+          DIST_DIR="${{ github.workspace }}/dist"
+          TARGET_PART="${{ github.event.inputs.build_target || 'recovery' }}"
+          mkdir -p "$DIST_DIR"
+
+          BUILD_DATE=$(date -u +%Y%m%d-%H%M)
+          ARCHIVE_BASE="OrangeFox-R17.0-Unofficial-a12s-A${MANIFEST_BRANCH}-${BUILD_DATE}"
+
+          if ls "$OUT_DIR"/OrangeFox-*.zip 1>/dev/null 2>&1; then
+            cp "$OUT_DIR"/OrangeFox-*.zip "$DIST_DIR/"
+          fi
+
+          if [ -f "$OUT_DIR/${TARGET_PART}.img" ]; then
+            cp "$OUT_DIR/${TARGET_PART}.img" "$DIST_DIR/${ARCHIVE_BASE}-${TARGET_PART}.img"
+            cp "$OUT_DIR/${TARGET_PART}.img" "$DIST_DIR/${TARGET_PART}.img"
+            tar -H ustar -c -C "$OUT_DIR" "${TARGET_PART}.img" > "$DIST_DIR/$ARCHIVE_BASE-odin.tar"
+          fi
+
+          cd "$DIST_DIR"
+          sha256sum * > SHA256SUMS.txt
+          ls -lh "$DIST_DIR"
+
+      - name: Enviar artefatos para o GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: OrangeFox-R17.0-a12s-A${{ env.EFFECTIVE_MANIFEST_BRANCH }}-${{ github.run_number }}
+          path: ${{ github.workspace }}/dist/*
+          retention-days: 30
+
+      - name: Definir tag e canal da Release
+        id: release_meta
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG_NAME="${{ github.ref_name }}"
+          else
+            TAG_NAME="R17.0-a12s-b${{ github.run_number }}"
+          fi
+          CHANNEL="${{ github.event.inputs.release_channel || 'prerelease' }}"
+          echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$([ "$CHANNEL" = "prerelease" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "draft=$([ "$CHANNEL" = "draft" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar GitHub Release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: OrangeFox R17.0 · a12s (fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}) — Build #${{ github.run_number }}
+          prerelease: ${{ steps.release_meta.outputs.prerelease }}
+          draft: ${{ steps.release_meta.outputs.draft }}
+          generate_release_notes: true
+          files: |
+            ${{ github.workspace }}/dist/*
+          body: |
+            ## OrangeFox Recovery R17.0 — Samsung Galaxy A12s (`a12s` / SM-A127F)
+
+            Compilação automatizada baseada no **OrangeFox Recovery** (Manifest `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`) a partir do device tree `${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/android_device_samsung_a127x.git' }}` (`${{ github.event.inputs.device_tree_branch || 'fox_16.0' }}`).
+
+            ### Especificações da Build
+            - **Dispositivo:** Samsung Galaxy A12s (`a12s` / SM-A127F · exynos850)
+            - **Versão OrangeFox:** R17.0 (Unofficial)
+            - **Manifest OrangeFox:** `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`
+            - **Alvo:** `${{ github.event.inputs.build_target || 'recovery' }}` (`fox_a12s-${{ github.event.inputs.build_variant || 'eng' }}`)
+            - **Maintainer:** ${{ github.event.inputs.maintainer || 'a12s-builder' }}
+            - **Commit:** `${{ github.sha }}`
+
+            ### Artefatos Incluídos
+            - `OrangeFox-*.zip` — Pacote instalável via Recovery
+            - `${{ github.event.inputs.build_target || 'recovery' }}.img` — Imagem bruta da partição
+            - `*-odin.tar` — Arquivo compatível com Samsung Odin (slot AP)
+            - `SHA256SUMS.txt` — Verificação de integridade SHA-256
