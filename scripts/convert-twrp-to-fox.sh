@@ -4,7 +4,7 @@ set -euo pipefail
 # Converte o device tree twrpdtgen (a12s) para OrangeFox R17.0
 FOX_SOURCE_DIR="${1:?Uso: $0 <fox_source_dir> <device_tree_url> <device_tree_branch> <overlay_dir>}"
 DEVICE_TREE_URL="${2:?Informe a URL do device tree}"
-DEVICE_TREE_BRANCH="${3:-a12snsxx-user-13-TP1A.220624.014-A127FXXSBDWL4-release-keys}"
+DEVICE_TREE_BRANCH="${3:-fox_16.0}"
 OVERLAY_DIR="${4:?Informe o diretório de overlays}"
 
 TARGET_DIR="$FOX_SOURCE_DIR/device/samsung/a12s"

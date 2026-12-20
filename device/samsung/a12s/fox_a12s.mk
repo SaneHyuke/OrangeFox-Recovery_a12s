@@ -1,7 +1,7 @@
 #
 # Copyright (C) 2026 The OrangeFox Recovery Project
 # Configuração de Produto OrangeFox R17.0 — samsung/a12s
-# Derivado de https://github.com/SaneHyuke/android_device_samsung_a127x.git
+# Derivado de https://github.com/twrpdtgen/android_device_samsung_a12s.git
 #
 
 # Herda configuração base
@@ -26,11 +26,6 @@ PRODUCT_MANUFACTURER := samsung
 
 PRODUCT_GMS_CLIENTID_BASE := android-samsung
 
-# Flags de compatibilidade OrangeFox R17.0
-PRODUCT_PROPERTY_OVERRIDES += \
-    ro.orangefox.version=R17.0 \
-    ro.orangefox.maintainer=SaneHyuke
-
 # Fix Soong Android 16 (CrashRecovery APEX systemserverclasspath-fragment)
 ifneq ($(wildcard prebuilts/module_sdk/CrashRecovery/current/Android.bp),)
 ifeq ($(filter com.android.crashrecovery:service-crashrecovery,$(PRODUCT_APEX_SYSTEM_SERVER_JARS)),)
@@ -38,3 +33,8 @@ PRODUCT_APEX_SYSTEM_SERVER_JARS += \
     com.android.crashrecovery:service-crashrecovery
 endif
 endif
+
+# Flags de compatibilidade OrangeFox R17.0
+PRODUCT_PROPERTY_OVERRIDES += \
+    ro.orangefox.version=R17.0 \
+    ro.orangefox.maintainer=a12s-builder

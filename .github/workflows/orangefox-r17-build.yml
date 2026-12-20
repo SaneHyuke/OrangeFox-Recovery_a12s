@@ -15,7 +15,7 @@ on:
       device_tree_url:
         description: 'URL do device tree base (twrpdtgen)'
         required: true
-        default: 'https://github.com/SaneHyuke/android_device_samsung_a127x.git'
+        default: 'https://github.com/twrpdtgen/android_device_samsung_a12s.git'
         type: string
       device_tree_branch:
         description: 'Branch do device tree'
@@ -94,7 +94,7 @@ jobs:
       - name: Configurar Swap (24 GB)
         uses: pierotofy/set-swap-space@master
         with:
-          swap-size-gb: 16
+          swap-size-gb: 24
 
       - name: Configurar ambiente de build OrangeFox
         run: |
@@ -177,7 +177,7 @@ jobs:
           MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
           FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
           chmod +x "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh"
-          DEVICE_TREE_URL="${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/android_device_samsung_a127x.git' }}"
+          DEVICE_TREE_URL="${{ github.event.inputs.device_tree_url || 'https://github.com/twrpdtgen/android_device_samsung_a12s.git' }}"
           DEVICE_TREE_BRANCH="${{ github.event.inputs.device_tree_branch || 'fox_16.0' }}"
           "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh" \
             "$FOX_SRC" \
@@ -259,7 +259,10 @@ jobs:
 
           cd "$FOX_SRC"
 
-          export USE_CCACHE=0
+          export USE_CCACHE=1
+          export CCACHE_EXEC=$(which ccache)
+          ccache -M 10G
+          ccache -z
 
           export ALLOW_MISSING_DEPENDENCIES=true
           export BOARD_RAMDISK_USE_LZMA=true
@@ -366,7 +369,7 @@ jobs:
           body: |
             ## OrangeFox Recovery R17.0 — Samsung Galaxy A12s (`a12s` / SM-A127F)
 
-            Compilação automatizada baseada no **OrangeFox Recovery** (Manifest `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`) a partir do device tree `${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/android_device_samsung_a127x.git' }}` (`${{ github.event.inputs.device_tree_branch || 'fox_16.0' }}`).
+            Compilação automatizada baseada no **OrangeFox Recovery** (Manifest `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`) a partir do device tree `${{ github.event.inputs.device_tree_url || 'https://github.com/twrpdtgen/android_device_samsung_a12s.git' }}` (`${{ github.event.inputs.device_tree_branch || 'fox_16.0' }}`).
 
             ### Especificações da Build
             - **Dispositivo:** Samsung Galaxy A12s (`a12s` / SM-A127F · exynos850)
