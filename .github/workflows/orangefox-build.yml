@@ -197,59 +197,45 @@ jobs:
           FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
 
           # fox_16.0: workaround para sepolicy quebrado no upstream.
-          # Em public/attributes, hal_attribute(hwcrypto) está dentro de
-          # starting_at_board_api(202504), mas vendor/hal_hwcrypto_default.te
-          # usa hal_server_domain(...) sem guarda -> atributo
-          # hal_hwcrypto_server não declarado quando o board API é < 202504
-          # (caso do build OrangeFox para o a12s). A linha expandida
-          # "typeattribute ... hal_hwcrypto_server;" NÃO existe no fonte
-          # (vem da macro), por isso o patch precisa atuar em attributes.
+          # public/attributes declara hal_attribute(hwcrypto) apenas a partir
+          # do board API 202504 (starting_at_board_api), com o complemento em
+          # private/attributes (until_board_api). Desembrulhar o public causa
+          # "Duplicate declaration" no plat_sepolicy (run 50556738991).
+          # O vendor/hal_hwcrypto_default.te usa o HAL sem guarda e quebra o
+          # vendor_sepolicy quando o board API é < 202504 (a12s). A correção,
+          # igual à de vendor/hal_mediaquality_default.te, é envelopar o
+          # arquivo inteiro em starting_at_board_api(202504, ...).
           FOX_SRC="$FOX_SRC" python3 - <<'PYEOF'
-          import os, re, sys
+          import os, sys
           fox_src = os.environ.get("FOX_SRC", "")
           if not fox_src.rstrip("/").endswith("fox_16.0"):
               print(f"WORKAROUND: manifest não é fox_16.0 ({fox_src}), nada a aplicar")
               sys.exit(0)
-          path = os.path.join(fox_src, "system/sepolicy/public/attributes")
+          path = os.path.join(fox_src, "system/sepolicy/vendor/hal_hwcrypto_default.te")
           if not os.path.isfile(path):
               print(f"ERRO WORKAROUND: arquivo não encontrado: {path}")
-              print("Procurando alternatives:")
-              for root, dirs, files in os.walk(fox_src):
-                  if "attributes" in files and "sepolicy" in root:
-                      print(os.path.join(root, "attributes"))
               sys.exit(1)
           with open(path) as f:
               content = f.read()
-          pattern = re.compile(r"starting_at_board_api\(202504,\s*`[^`]*hal_attribute\(hwcrypto\);[^`]*'\)")
-          new_content, n = pattern.subn("hal_attribute(hwcrypto);", content)
-          if n:
-              print(f"WORKAROUND OK: guarda starting_at_board_api(202504) removida para hal_hwcrypto em {path}")
-          elif "hal_attribute(hwcrypto);" in content:
-              new_content = content
-              print("WORKAROUND OK: hal_attribute(hwcrypto); já estava incondicional")
+          if content.lstrip().startswith("starting_at_board_api(202504,"):
+              print(f"WORKAROUND OK: {path} já estava envelopado")
+          elif "hal_hwcrypto" not in content:
+              print(f"WORKAROUND OK: {path} sem referências a hal_hwcrypto, nada a fazer")
           else:
-              # Fallback: formato diferente no fork -> declara após âncora conhecida
-              anchor = "hal_attribute(health_storage);"
-              if anchor in content:
-                  new_content = content.replace(anchor, anchor + "\nhal_attribute(hwcrypto);", 1)
-                  print("WORKAROUND OK (fallback): hal_attribute(hwcrypto); inserido após health_storage")
-              else:
-                  print("ERRO WORKAROUND: não consegui localizar hal_hwcrypto nem âncora health_storage")
+              if "`" in content or "'" in content:
+                  print("ERRO WORKAROUND: conteúdo contém aspas m4 (` ou '), envelopamento inseguro")
                   sys.exit(1)
-          with open(path, "w") as f:
-              f.write(new_content)
+              wrapped = "starting_at_board_api(202504, `\n" + content.rstrip() + "\n')\n"
+              with open(path, "w") as f:
+                  f.write(wrapped)
+              print(f"WORKAROUND OK: {path} envelopado em starting_at_board_api(202504, ...)")
           # Verificação explícita (falha alto em vez de compilar 1h à toa)
           with open(path) as f:
               check = f.read()
-          if "hal_attribute(hwcrypto);" not in check:
-              print("ERRO WORKAROUND: verificação falhou, hal_attribute(hwcrypto); ausente")
+          if not (check.lstrip().startswith("starting_at_board_api(202504,") and "hal_server_domain(hal_hwcrypto_default, hal_hwcrypto)" in check):
+              print("ERRO WORKAROUND: verificação falhou, envelopamento inválido")
               sys.exit(1)
-          if pattern.search(check):
-              print("ERRO WORKAROUND: bloco ainda está sob starting_at_board_api(202504)")
-              sys.exit(1)
-          for i, line in enumerate(check.splitlines(), 1):
-              if "hal_attribute(hwcrypto);" in line:
-                  print(f"WORKAROUND VERIFICADO linha {i}: {line.strip()}")
+          print("WORKAROUND VERIFICADO: primeira linha:", check.lstrip().splitlines()[0].strip())
           PYEOF
 
       - name: Compilar OrangeFox (recoveryimage)
