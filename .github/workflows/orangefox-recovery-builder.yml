@@ -98,10 +98,24 @@ jobs:
       - name: Limpeza de espaço em disco (slimhub)
         uses: rokibhasansagar/slimhub_actions@main
 
-      - name: Configurar Swap (16 GB)
+      - name: Configurar Swap (24 GB)
         uses: pierotofy/set-swap-space@master
         with:
-          swap-size-gb: 16
+          swap-size-gb: 24
+
+      - name: Proteger o runner contra OOM (systemd-oomd)
+        run: |
+          # Em builds Android pesados o systemd-oomd pode matar o cgroup inteiro
+          # (incluindo o agente do runner) sob pressão de memória/swap, gerando
+          # "The hosted runner lost communication with the server".
+          sudo systemctl stop systemd-oomd systemd-oomd.socket 2>/dev/null || true
+          sudo systemctl disable systemd-oomd systemd-oomd.socket 2>/dev/null || true
+          sudo sysctl -w vm.swappiness=80 || true
+          for pid in $(pgrep -f 'Runner.Worker|Runner.Listener' || true); do
+            echo -1000 | sudo tee "/proc/$pid/oom_score_adj" >/dev/null 2>&1 || true
+          done
+          swapon --show || true
+          free -h
 
       - name: Configurar ambiente de build OrangeFox
         run: |
@@ -261,6 +275,18 @@ jobs:
           JOBS="$(nproc --all)"
           if [ "$JOBS" -gt 2 ]; then JOBS=2; fi
           echo "Usando JOBS=$JOBS (limite para reduzir OOM no runner)"
+
+          # Monitor leve de memória/swap para diagnóstico caso o runner caia
+          (
+            while sleep 60; do
+              printf '%s ' "$(date -u +%H:%M:%S)"
+              free -m | awk '/^Mem:|^Swap:/{printf "%s=%sMiB/%sMiB ", $1, $3, $2}'
+              echo
+            done
+          ) &
+          MONITOR_PID=$!
+          trap 'kill "$MONITOR_PID" 2>/dev/null || true' EXIT
+
           mka adbd "$MAKE_CMD" -j"$JOBS"
 
       - name: Empacotar artefatos e gerar checksums
