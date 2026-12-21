@@ -1,4 +1,4 @@
-name: OrangeFox Recovery Build (a12s)
+name: OrangeFox Recovery Builder
 
 on:
   workflow_dispatch:

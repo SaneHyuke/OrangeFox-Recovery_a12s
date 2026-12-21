@@ -21,4 +21,4 @@ Automação de compilação do **OrangeFox Recovery** para o **Samsung Galaxy A1
 ## Como Executar no GitHub
 
 1. Envie todos os arquivos deste pacote para a branch `main` do seu repositório.
-2. Na aba **Actions**, selecione **OrangeFox Recovery Build (a12s)** e clique em **Run workflow**: escolha `device_codename` (`a12s` padrão, `m12` ou `a21s` — trees TWRP do `twrpdtgen`) e o manifest (padrão `fox_14.1`; `fox_12.1` também disponível).
+2. Na aba **Actions**, selecione **OrangeFox Recovery Builder** e clique em **Run workflow**: escolha `device_codename` (`a12s` padrão, `m12` ou `a21s` — trees TWRP do `twrpdtgen`) e o manifest (padrão `fox_14.1`; `fox_12.1` também disponível).
