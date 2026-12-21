@@ -11,6 +11,15 @@ on:
         options:
           - 'fox_14.1'
           - 'fox_12.1'
+      device_codename:
+        description: 'Aparelho (a12s, m12 ou a21s — Exynos 850)'
+        required: true
+        default: 'a12s'
+        type: choice
+        options:
+          - 'a12s'
+          - 'm12'
+          - 'a21s'
       device_tree_url:
         description: 'URL do device tree base (twrpdtgen)'
         required: true
@@ -68,7 +77,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FOX_BUILD_DEVICE: a12s
   FOX_BUILD_TYPE: Unofficial
   OF_MAINTAINER: ${{ github.event.inputs.maintainer || 'SaneHyuke' }}
   ALLOW_MISSING_DEPENDENCIES: "true"
@@ -163,22 +171,43 @@ jobs:
           echo "=== Espaço em disco após sync ==="
           df -h
 
-      - name: Clonar e converter Device Tree (a12s)
+      - name: Clonar e converter Device Tree
         run: |
           MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
           FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
+          DEVICE_CODENAME="${{ github.event.inputs.device_codename || 'a12s' }}"
+          echo "DEVICE_CODENAME=$DEVICE_CODENAME" >> "$GITHUB_ENV"
+          echo "FOX_BUILD_DEVICE=$DEVICE_CODENAME" >> "$GITHUB_ENV"
           chmod +x "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh"
           DEVICE_TREE_URL="${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/android_device_samsung_a127x.git' }}"
           DEVICE_TREE_BRANCH="${{ github.event.inputs.device_tree_branch || 'fox_14.1' }}"
-          "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh" \
+          # Defaults por aparelho quando URL/branch continuam no padrão do a12s
+          if [ "$DEVICE_CODENAME" = "m12" ]; then
+            if [ "$DEVICE_TREE_URL" = "https://github.com/SaneHyuke/android_device_samsung_a127x.git" ]; then
+              DEVICE_TREE_URL="https://github.com/twrpdtgen/android_device_samsung_m12.git"
+            fi
+            if [ "$DEVICE_TREE_BRANCH" = "fox_14.1" ]; then
+              DEVICE_TREE_BRANCH="m12nsxx-user-13-TP1A.220624.014-M127FXXS9DXJ3-release-keys"
+            fi
+          elif [ "$DEVICE_CODENAME" = "a21s" ]; then
+            if [ "$DEVICE_TREE_URL" = "https://github.com/SaneHyuke/android_device_samsung_a127x.git" ]; then
+              DEVICE_TREE_URL="https://github.com/twrpdtgen/android_device_samsung_a21s.git"
+            fi
+            if [ "$DEVICE_TREE_BRANCH" = "fox_14.1" ]; then
+              DEVICE_TREE_BRANCH="a21snsxx-user-12-SP1A.210812.016-A217FXXSCDXE2-release-keys"
+            fi
+          fi
+          echo "Device tree ($DEVICE_CODENAME): $DEVICE_TREE_URL (branch: $DEVICE_TREE_BRANCH)"
+          DEVICE_CODENAME="$DEVICE_CODENAME" "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh" \
             "$FOX_SRC" \
             "$DEVICE_TREE_URL" \
             "$DEVICE_TREE_BRANCH" \
-            "${{ github.workspace }}/device/samsung/a12s"
+            "${{ github.workspace }}/device/samsung/$DEVICE_CODENAME"
 
       - name: Compilar OrangeFox (recoveryimage)
         run: |
           MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
+          DEVICE_CODENAME="${{ env.DEVICE_CODENAME || 'a12s' }}"
           FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
 
           if [ ! -f "$FOX_SRC/build/envsetup.sh" ]; then
@@ -194,7 +223,11 @@ jobs:
           export BOARD_RAMDISK_USE_LZMA=true
           export FOX_BUILD_TYPE="Unofficial"
           export OF_MAINTAINER="${{ github.event.inputs.maintainer || 'SaneHyuke' }}"
-          export TW_DEVICE_VERSION="R17.0-A17"
+          case "$DEVICE_CODENAME" in
+            m12) export TW_DEVICE_VERSION="R17.0-M12" ;;
+            a21s) export TW_DEVICE_VERSION="R17.0-A21S" ;;
+            *) export TW_DEVICE_VERSION="R17.0-A17" ;;
+          esac
           # FOX_VERSION é obsoleto no OrangeFox 12.1+ (usar FOX_MAINTAINER_PATCH_VERSION no vendorsetup)
           unset FOX_VERSION
 
@@ -215,14 +248,14 @@ jobs:
           set -e
 
           # 14.1 usa <product>-<release>-<variant> (ap2a); 12.1 usa legado <product>-<variant>
-          echo "Lunch para manifest $MANIFEST_BRANCH (variant=$VARIANT)"
+          echo "Lunch para manifest $MANIFEST_BRANCH device=$DEVICE_CODENAME (variant=$VARIANT)"
           if [ "$MANIFEST_BRANCH" = "14.1" ]; then
-            lunch "fox_a12s-ap2a-${VARIANT}" \
-              || lunch "fox_a12s-${VARIANT}"
+            lunch "fox_${DEVICE_CODENAME}-ap2a-${VARIANT}" \
+              || lunch "fox_${DEVICE_CODENAME}-${VARIANT}"
           else
-            lunch "fox_a12s-${VARIANT}" \
-              || lunch "twrp_a12s-${VARIANT}" \
-              || lunch "omni_a12s-${VARIANT}"
+            lunch "fox_${DEVICE_CODENAME}-${VARIANT}" \
+              || lunch "twrp_${DEVICE_CODENAME}-${VARIANT}" \
+              || lunch "omni_${DEVICE_CODENAME}-${VARIANT}"
           fi
 
           JOBS="$(nproc --all)"
@@ -233,14 +266,15 @@ jobs:
       - name: Empacotar artefatos e gerar checksums
         run: |
           MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
+          DEVICE_CODENAME="${{ env.DEVICE_CODENAME || 'a12s' }}"
           FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
-          OUT_DIR="$FOX_SRC/out/target/product/a12s"
+          OUT_DIR="$FOX_SRC/out/target/product/$DEVICE_CODENAME"
           DIST_DIR="${{ github.workspace }}/dist"
           TARGET_PART="${{ github.event.inputs.build_target || 'recovery' }}"
           mkdir -p "$DIST_DIR"
 
           BUILD_DATE=$(date -u +%Y%m%d-%H%M)
-          ARCHIVE_BASE="OrangeFox-R17.0-Unofficial-a12s-A${MANIFEST_BRANCH}-${BUILD_DATE}"
+          ARCHIVE_BASE="OrangeFox-R17.0-Unofficial-${DEVICE_CODENAME}-A${MANIFEST_BRANCH}-${BUILD_DATE}"
 
           if ls "$OUT_DIR"/OrangeFox-*.zip 1>/dev/null 2>&1; then
             cp "$OUT_DIR"/OrangeFox-*.zip "$DIST_DIR/"
@@ -259,17 +293,18 @@ jobs:
       - name: Enviar artefatos para o GitHub Actions
         uses: actions/upload-artifact@v4
         with:
-          name: OrangeFox-R17.0-a12s-A${{ env.EFFECTIVE_MANIFEST_BRANCH }}-${{ github.run_number }}
+          name: OrangeFox-R17.0-${{ env.DEVICE_CODENAME }}-A${{ env.EFFECTIVE_MANIFEST_BRANCH }}-${{ github.run_number }}
           path: ${{ github.workspace }}/dist/*
           retention-days: 30
 
       - name: Definir tag e canal da Release
         id: release_meta
         run: |
+          DEVICE_CODENAME="${{ env.DEVICE_CODENAME || 'a12s' }}"
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
             TAG_NAME="${{ github.ref_name }}"
           else
-            TAG_NAME="R17.0-a12s-b${{ github.run_number }}"
+            TAG_NAME="R17.0-${DEVICE_CODENAME}-b${{ github.run_number }}"
           fi
           CHANNEL="${{ github.event.inputs.release_channel || 'prerelease' }}"
           echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
@@ -282,22 +317,22 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ steps.release_meta.outputs.tag }}
-          name: OrangeFox R17.0 · a12s (fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}) — Build #${{ github.run_number }}
+          name: OrangeFox R17.0 · ${{ env.DEVICE_CODENAME }} (fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}) — Build #${{ github.run_number }}
           prerelease: ${{ steps.release_meta.outputs.prerelease }}
           draft: ${{ steps.release_meta.outputs.draft }}
           generate_release_notes: true
           files: |
             ${{ github.workspace }}/dist/*
           body: |
-            ## OrangeFox Recovery R17.0 — Samsung Galaxy A12s (`a12s` / SM-A127F)
+            ## OrangeFox Recovery R17.0 — Samsung Galaxy (`${{ env.DEVICE_CODENAME }}`)
 
             Compilação automatizada baseada no **OrangeFox Recovery** (Manifest `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`) a partir do device tree `${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/android_device_samsung_a127x.git' }}` (`${{ github.event.inputs.device_tree_branch || 'fox_14.1' }}`).
 
             ### Especificações da Build
-            - **Dispositivo:** Samsung Galaxy A12s (`a12s` / SM-A127F · exynos850)
+            - **Dispositivo:** Samsung Galaxy (`${{ env.DEVICE_CODENAME }}` · exynos850)
             - **Versão OrangeFox:** R17.0 (Unofficial)
             - **Manifest OrangeFox:** `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`
-            - **Alvo:** `${{ github.event.inputs.build_target || 'recovery' }}` (`fox_a12s-${{ github.event.inputs.build_variant || 'eng' }}`)
+            - **Alvo:** `${{ github.event.inputs.build_target || 'recovery' }}` (`fox_${{ env.DEVICE_CODENAME }}-${{ github.event.inputs.build_variant || 'eng' }}`)
             - **Maintainer:** ${{ github.event.inputs.maintainer || 'SaneHyuke' }}
             - **Commit:** `${{ github.sha }}`
 
