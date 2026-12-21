@@ -22,7 +22,7 @@ fi
 if [ "$1" = "$FDEVICE" ] || [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
   export ALLOW_MISSING_DEPENDENCIES=true
   export FOX_BUILD_DEVICE="a12s"
-  export OF_TARGET_DEVICES="a12s"
+  export FOX_TARGET_DEVICES="a12s"
   export FOX_MAINTAINER_PATCH_VERSION="1"
   export FOX_BUILD_TYPE="Unofficial"
   export OF_MAINTAINER="SaneHyuke"
