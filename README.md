@@ -7,7 +7,7 @@ Automação de compilação do **OrangeFox Recovery** para o **Samsung Galaxy A1
 ```text
 .
 ├── .github/workflows/
-│   ├── orangefox-r17-build.yml
+│   ├── orangefox-recovery-builder.yml
 │   └── release-checksum-audit.yml
 └── device/samsung/
     ├── a12s/   (Galaxy A12s SM-A127F)
