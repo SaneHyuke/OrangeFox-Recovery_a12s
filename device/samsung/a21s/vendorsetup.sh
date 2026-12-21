@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Variáveis de ambiente OrangeFox R17.0 para a21s
+# Variáveis de ambiente OrangeFox R14.1 para a21s
 #
 
 FDEVICE="a21s"
@@ -26,7 +26,7 @@ if [ "$1" = "$FDEVICE" ] || [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
   export FOX_MAINTAINER_PATCH_VERSION="1"
   export FOX_BUILD_TYPE="Unofficial"
   export OF_MAINTAINER="SaneHyuke"
-  export TW_DEVICE_VERSION="R17.0-A21S"
+  export TW_DEVICE_VERSION="R14.1-A21S"
   export OF_SCREEN_H=1600
   export OF_STATUS_H=80
   export OF_HIDE_NOTCH=1

@@ -66,7 +66,8 @@ on:
       - main
       - master
     tags:
-      - 'R17.0-*'
+      - 'R14.1-*'
+      - 'R12.1-*'
 
 permissions:
   contents: write
@@ -237,11 +238,7 @@ jobs:
           export BOARD_RAMDISK_USE_LZMA=true
           export FOX_BUILD_TYPE="Unofficial"
           export OF_MAINTAINER="${{ github.event.inputs.maintainer || 'SaneHyuke' }}"
-          case "$DEVICE_CODENAME" in
-            m12) export TW_DEVICE_VERSION="R17.0-M12" ;;
-            a21s) export TW_DEVICE_VERSION="R17.0-A21S" ;;
-            *) export TW_DEVICE_VERSION="R17.0-A17" ;;
-          esac
+          export TW_DEVICE_VERSION="R${MANIFEST_BRANCH}-${DEVICE_CODENAME^^}"
           # FOX_VERSION é obsoleto no OrangeFox 12.1+ (usar FOX_MAINTAINER_PATCH_VERSION no vendorsetup)
           unset FOX_VERSION
 
@@ -299,7 +296,7 @@ jobs:
           mkdir -p "$DIST_DIR"
 
           BUILD_DATE=$(date -u +%Y%m%d-%H%M)
-          ARCHIVE_BASE="OrangeFox-R17.0-Unofficial-${DEVICE_CODENAME}-A${MANIFEST_BRANCH}-${BUILD_DATE}"
+          ARCHIVE_BASE="OrangeFox-R${MANIFEST_BRANCH}-Unofficial-${DEVICE_CODENAME}-${BUILD_DATE}"
 
           if ls "$OUT_DIR"/OrangeFox-*.zip 1>/dev/null 2>&1; then
             cp "$OUT_DIR"/OrangeFox-*.zip "$DIST_DIR/"
@@ -318,7 +315,7 @@ jobs:
       - name: Enviar artefatos para o GitHub Actions
         uses: actions/upload-artifact@v4
         with:
-          name: OrangeFox-R17.0-${{ env.DEVICE_CODENAME }}-A${{ env.EFFECTIVE_MANIFEST_BRANCH }}-${{ github.run_number }}
+          name: OrangeFox-R${{ env.EFFECTIVE_MANIFEST_BRANCH }}-${{ env.DEVICE_CODENAME }}-${{ github.run_number }}
           path: ${{ github.workspace }}/dist/*
           retention-days: 30
 
@@ -326,10 +323,11 @@ jobs:
         id: release_meta
         run: |
           DEVICE_CODENAME="${{ env.DEVICE_CODENAME || 'a12s' }}"
+          MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH || '14.1' }}"
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
             TAG_NAME="${{ github.ref_name }}"
           else
-            TAG_NAME="R17.0-${DEVICE_CODENAME}-b${{ github.run_number }}"
+            TAG_NAME="R${MANIFEST_BRANCH}-${DEVICE_CODENAME}-b${{ github.run_number }}"
           fi
           CHANNEL="${{ github.event.inputs.release_channel || 'prerelease' }}"
           echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
@@ -342,20 +340,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ steps.release_meta.outputs.tag }}
-          name: OrangeFox R17.0 · ${{ env.DEVICE_CODENAME }} (fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}) — Build #${{ github.run_number }}
+          name: OrangeFox R${{ env.EFFECTIVE_MANIFEST_BRANCH }} · ${{ env.DEVICE_CODENAME }} (fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}) — Build #${{ github.run_number }}
           prerelease: ${{ steps.release_meta.outputs.prerelease }}
           draft: ${{ steps.release_meta.outputs.draft }}
           generate_release_notes: true
           files: |
             ${{ github.workspace }}/dist/*
           body: |
-            ## OrangeFox Recovery R17.0 — Samsung Galaxy (`${{ env.DEVICE_CODENAME }}`)
+            ## OrangeFox Recovery R${{ env.EFFECTIVE_MANIFEST_BRANCH }} — Samsung Galaxy (`${{ env.DEVICE_CODENAME }}`)
 
             Compilação automatizada baseada no **OrangeFox Recovery** (Manifest `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`) a partir do device tree `${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/android_device_samsung_a127x.git' }}` (`${{ github.event.inputs.device_tree_branch || 'fox_14.1' }}`).
 
             ### Especificações da Build
             - **Dispositivo:** Samsung Galaxy (`${{ env.DEVICE_CODENAME }}` · exynos850)
-            - **Versão OrangeFox:** R17.0 (Unofficial)
+            - **Versão OrangeFox:** R${{ env.EFFECTIVE_MANIFEST_BRANCH }} (Unofficial)
             - **Manifest OrangeFox:** `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`
             - **Alvo:** `${{ github.event.inputs.build_target || 'recovery' }}` (`fox_${{ env.DEVICE_CODENAME }}-${{ github.event.inputs.build_variant || 'eng' }}`)
             - **Maintainer:** ${{ github.event.inputs.maintainer || 'SaneHyuke' }}

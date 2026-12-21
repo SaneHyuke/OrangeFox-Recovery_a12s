@@ -1,5 +1,5 @@
 #
-# OrangeFox R17.0 — Overlay de BoardConfig para samsung/a12s (SM-A127F)
+# OrangeFox R14.1 — Overlay de BoardConfig para samsung/a12s (SM-A127F)
 # Plataforma: exynos850
 #
 
@@ -9,11 +9,11 @@ FOX_BUILD_DEVICE := a12s
 OF_TARGET_DEVICES := a12s
 TARGET_RECOVERY_DEVICE_MODULES += libion
 
-# Informações da Build OrangeFox R17.0
+# Informações da Build OrangeFox R14.1
 FOX_MAINTAINER_PATCH_VERSION := 1
 FOX_BUILD_TYPE := Unofficial
 OF_MAINTAINER := SaneHyuke
-TW_DEVICE_VERSION := R17.0-A17
+TW_DEVICE_VERSION := R14.1-A12S
 
 # Geometria da Tela e Notch (Samsung Galaxy A12s — 720x1600)
 OF_SCREEN_H := 1600

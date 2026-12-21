@@ -1,6 +1,6 @@
 #
 # Copyright (C) 2026 The OrangeFox Recovery Project
-# Configuração de Produto OrangeFox R17.0 — samsung/a12s
+# Configuração de Produto OrangeFox R14.1 — samsung/a12s
 # Derivado de https://github.com/SaneHyuke/android_device_samsung_a127x.git
 #
 
@@ -34,7 +34,7 @@ PRODUCT_APEX_SYSTEM_SERVER_JARS += \
 endif
 endif
 
-# Flags de compatibilidade OrangeFox R17.0
+# Flags de compatibilidade OrangeFox R14.1
 PRODUCT_PROPERTY_OVERRIDES += \
-    ro.orangefox.version=R17.0 \
+    ro.orangefox.version=R14.1 \
     ro.orangefox.maintainer=SaneHyuke

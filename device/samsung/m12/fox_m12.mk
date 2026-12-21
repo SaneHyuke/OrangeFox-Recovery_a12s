@@ -1,6 +1,6 @@
 #
 # Copyright (C) 2026 The OrangeFox Recovery Project
-# Configuração de Produto OrangeFox R17.0 — samsung/m12
+# Configuração de Produto OrangeFox R14.1 — samsung/m12
 # Derivado de https://github.com/twrpdtgen/android_device_samsung_m12.git
 #
 
@@ -26,7 +26,7 @@ PRODUCT_MANUFACTURER := samsung
 
 PRODUCT_GMS_CLIENTID_BASE := android-samsung
 
-# Flags de compatibilidade OrangeFox R17.0
+# Flags de compatibilidade OrangeFox R14.1
 PRODUCT_PROPERTY_OVERRIDES += \
-    ro.orangefox.version=R17.0 \
+    ro.orangefox.version=R14.1 \
     ro.orangefox.maintainer=SaneHyuke

@@ -1,21 +1,21 @@
 #
-# OrangeFox R17.0 — Overlay de BoardConfig para samsung/m12
+# OrangeFox R14.1 — Overlay de BoardConfig para samsung/m12
 # Plataforma: exynos850
 #
 
 # Compatibilidade de compilação
 ALLOW_MISSING_DEPENDENCIES := true
 FOX_BUILD_DEVICE := m12
-FOX_TARGET_DEVICES := m12
+OF_TARGET_DEVICES := m12
 TARGET_RECOVERY_DEVICE_MODULES += libion
 
-# Informações da Build OrangeFox R17.0
+# Informações da Build OrangeFox R14.1
 FOX_MAINTAINER_PATCH_VERSION := 1
 FOX_BUILD_TYPE := Unofficial
 OF_MAINTAINER := SaneHyuke
-TW_DEVICE_VERSION := R17.0-M12
+TW_DEVICE_VERSION := R14.1-M12
 
-# Geometria da Tela e Notch (Samsung Galaxy A12s — 720x1600)
+# Geometria da Tela e Notch (Samsung Galaxy M12 — 720x1600)
 OF_SCREEN_H := 1600
 OF_SCREEN_W := 720
 OF_STATUS_H := 80
