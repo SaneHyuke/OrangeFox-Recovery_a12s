@@ -84,7 +84,7 @@ env:
 
 jobs:
   build-orangefox:
-    name: Compilar OrangeFox (a12s) por ${{ github.actor }}
+    name: Compilar OrangeFox (${{ inputs.device_codename || 'a12s' }}) por ${{ github.actor }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
