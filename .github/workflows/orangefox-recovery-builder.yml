@@ -272,9 +272,8 @@ jobs:
               || lunch "omni_${DEVICE_CODENAME}-${VARIANT}"
           fi
 
-          JOBS="$(nproc --all)"
-          if [ "$JOBS" -gt 2 ]; then JOBS=2; fi
-          echo "Usando JOBS=$JOBS (limite para reduzir OOM no runner)"
+          JOBS=1
+          echo "Usando JOBS=$JOBS (limite conservador para evitar OOM no runner)"
 
           # Monitor leve de memória/swap para diagnóstico caso o runner caia
           (
