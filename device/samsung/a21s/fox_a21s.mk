@@ -1,7 +1,7 @@
 #
 # Copyright (C) 2026 The OrangeFox Recovery Project
 # Configuração de Produto OrangeFox R14.1 — samsung/a21s
-# Derivado de https://github.com/twrpdtgen/android_device_samsung_a21s.git
+# Derivado de https://github.com/SaneHyuke/twrp_a217f.git
 #
 
 # Herda configuração base

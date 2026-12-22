@@ -206,10 +206,10 @@ jobs:
             fi
           elif [ "$DEVICE_CODENAME" = "a21s" ]; then
             if [ "$DEVICE_TREE_URL" = "https://github.com/SaneHyuke/android_device_samsung_a127x.git" ]; then
-              DEVICE_TREE_URL="https://github.com/twrpdtgen/android_device_samsung_a21s.git"
+              DEVICE_TREE_URL="https://github.com/SaneHyuke/twrp_a217f.git"
             fi
             if [ "$DEVICE_TREE_BRANCH" = "fox_14.1" ]; then
-              DEVICE_TREE_BRANCH="a21snsxx-user-12-SP1A.210812.016-A217FXXSCDXE2-release-keys"
+              DEVICE_TREE_BRANCH="master"
             fi
           fi
           echo "Device tree ($DEVICE_CODENAME): $DEVICE_TREE_URL (branch: $DEVICE_TREE_BRANCH)"
