@@ -23,12 +23,12 @@ on:
       device_tree_url:
         description: 'URL do device tree base (twrpdtgen)'
         required: true
-        default: 'https://github.com/SaneHyuke/android_device_samsung_a127x.git'
+        default: 'https://github.com/SaneHyuke/twrp_a127m.git'
         type: string
       device_tree_branch:
         description: 'Branch do device tree'
         required: true
-        default: 'fox_14.1'
+        default: 'master'
         type: string
       build_target:
         description: 'Alvo de compilação'
@@ -194,21 +194,21 @@ jobs:
           echo "DEVICE_CODENAME=$DEVICE_CODENAME" >> "$GITHUB_ENV"
           echo "FOX_BUILD_DEVICE=$DEVICE_CODENAME" >> "$GITHUB_ENV"
           chmod +x "${{ github.workspace }}/scripts/convert-twrp-to-fox.sh"
-          DEVICE_TREE_URL="${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/android_device_samsung_a127x.git' }}"
-          DEVICE_TREE_BRANCH="${{ github.event.inputs.device_tree_branch || 'fox_14.1' }}"
+          DEVICE_TREE_URL="${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/twrp_a127m.git' }}"
+          DEVICE_TREE_BRANCH="${{ github.event.inputs.device_tree_branch || 'master' }}"
           # Defaults por aparelho quando URL/branch continuam no padrão do a12s
           if [ "$DEVICE_CODENAME" = "m12" ]; then
-            if [ "$DEVICE_TREE_URL" = "https://github.com/SaneHyuke/android_device_samsung_a127x.git" ]; then
+            if [ "$DEVICE_TREE_URL" = "https://github.com/SaneHyuke/twrp_a127m.git" ]; then
               DEVICE_TREE_URL="https://github.com/twrpdtgen/android_device_samsung_m12.git"
             fi
-            if [ "$DEVICE_TREE_BRANCH" = "fox_14.1" ]; then
+            if [ "$DEVICE_TREE_BRANCH" = "master" ]; then
               DEVICE_TREE_BRANCH="m12nsxx-user-13-TP1A.220624.014-M127FXXS9DXJ3-release-keys"
             fi
           elif [ "$DEVICE_CODENAME" = "a21s" ]; then
-            if [ "$DEVICE_TREE_URL" = "https://github.com/SaneHyuke/android_device_samsung_a127x.git" ]; then
+            if [ "$DEVICE_TREE_URL" = "https://github.com/SaneHyuke/twrp_a127m.git" ]; then
               DEVICE_TREE_URL="https://github.com/SaneHyuke/twrp_a217f.git"
             fi
-            if [ "$DEVICE_TREE_BRANCH" = "fox_14.1" ]; then
+            if [ "$DEVICE_TREE_BRANCH" = "master" ]; then
               DEVICE_TREE_BRANCH="master"
             fi
           fi
@@ -349,7 +349,7 @@ jobs:
           body: |
             ## OrangeFox Recovery R${{ env.EFFECTIVE_MANIFEST_BRANCH }} — Samsung Galaxy (`${{ env.DEVICE_CODENAME }}`)
 
-            Compilação automatizada baseada no **OrangeFox Recovery** (Manifest `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`) a partir do device tree `${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/android_device_samsung_a127x.git' }}` (`${{ github.event.inputs.device_tree_branch || 'fox_14.1' }}`).
+            Compilação automatizada baseada no **OrangeFox Recovery** (Manifest `fox_${{ env.EFFECTIVE_MANIFEST_BRANCH }}`) a partir do device tree `${{ github.event.inputs.device_tree_url || 'https://github.com/SaneHyuke/twrp_a127m.git' }}` (`${{ github.event.inputs.device_tree_branch || 'master' }}`).
 
             ### Especificações da Build
             - **Dispositivo:** Samsung Galaxy (`${{ env.DEVICE_CODENAME }}` · exynos850)
