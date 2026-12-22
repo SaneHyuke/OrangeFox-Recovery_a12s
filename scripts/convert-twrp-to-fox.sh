@@ -22,6 +22,11 @@ cp "$OVERLAY_DIR/vendorsetup.sh" "$TARGET_DIR/vendorsetup.sh"
 cp "$OVERLAY_DIR/BoardConfig.orangefox.mk" "$TARGET_DIR/BoardConfig.orangefox.mk"
 chmod +x "$TARGET_DIR/vendorsetup.sh"
 
+# Temperatura de arquivos de init/rc do overlay (ex.: symlinks by-name, USB configfs)
+if [ -d "$OVERLAY_DIR/recovery" ]; then
+  cp -r "$OVERLAY_DIR/recovery/." "$TARGET_DIR/recovery/"
+fi
+
 # Inclui o overlay OrangeFox no final do BoardConfig.mk original
 if [ -f "$TARGET_DIR/BoardConfig.mk" ]; then
   if ! grep -q "BoardConfig.orangefox.mk" "$TARGET_DIR/BoardConfig.mk"; then
