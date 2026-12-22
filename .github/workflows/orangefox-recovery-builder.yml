@@ -199,10 +199,7 @@ jobs:
           # Defaults por aparelho quando URL/branch continuam no padrão do a12s
           if [ "$DEVICE_CODENAME" = "m12" ]; then
             if [ "$DEVICE_TREE_URL" = "https://github.com/SaneHyuke/twrp_a127m.git" ]; then
-              DEVICE_TREE_URL="https://github.com/twrpdtgen/android_device_samsung_m12.git"
-            fi
-            if [ "$DEVICE_TREE_BRANCH" = "master" ]; then
-              DEVICE_TREE_BRANCH="m12nsxx-user-13-TP1A.220624.014-M127FXXS9DXJ3-release-keys"
+              DEVICE_TREE_URL="https://github.com/SaneHyuke/twrp_m127f.git"
             fi
           elif [ "$DEVICE_CODENAME" = "a21s" ]; then
             if [ "$DEVICE_TREE_URL" = "https://github.com/SaneHyuke/twrp_a127m.git" ]; then

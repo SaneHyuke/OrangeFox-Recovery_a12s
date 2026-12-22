@@ -1,7 +1,7 @@
 #
 # Copyright (C) 2026 The OrangeFox Recovery Project
 # Configuração de Produto OrangeFox R14.1 — samsung/m12
-# Derivado de https://github.com/twrpdtgen/android_device_samsung_m12.git
+# Derivado de https://github.com/SaneHyuke/twrp_m127f.git
 #
 
 # Herda configuração base

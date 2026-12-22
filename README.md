@@ -1,6 +1,6 @@
 # OrangeFox Recovery — Samsung Galaxy (`a12s` / `m12` / `a21s`)
 
-Automação de compilação do **OrangeFox Recovery** para o **Samsung Galaxy A12s (SM-A127F), M12 (SM-M127F) e A21s (SM-A217F)** — todos Exynos 850 (`universal3830`) —, utilizando o sync oficial do OrangeFox (`gitlab.com/OrangeFox/sync.git`, manifests `fox_14.1`/`fox_12.1`) e device trees TWRP (fork `SaneHyuke/twrp_a127m` para o A12s; `twrpdtgen/android_device_samsung_m12` para o M12; `SaneHyuke/twrp_a217f` para o A21s).
+Automação de compilação do **OrangeFox Recovery** para o **Samsung Galaxy A12s (SM-A127F), M12 (SM-M127F) e A21s (SM-A217F)** — todos Exynos 850 (`universal3830`) —, utilizando o sync oficial do OrangeFox (`gitlab.com/OrangeFox/sync.git`, manifests `fox_14.1`/`fox_12.1`) e device trees TWRP (fork `SaneHyuke/twrp_a127m` para o A12s; `SaneHyuke/twrp_m127f` para o M12; `SaneHyuke/twrp_a217f` para o A21s).
 
 ## Estrutura Gerada
 
