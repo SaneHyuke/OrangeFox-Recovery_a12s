@@ -10,6 +10,12 @@ FOX_TARGET_DEVICES := m12
 TARGET_RECOVERY_DEVICE_MODULES += libion
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery.fstab
 
+# Cmdline de boot do recovery (alinhado com A12s-DevTree / Exynos 850)
+BOARD_KERNEL_CMDLINE += androidboot.usbcontroller=13600000.dwc3 androidboot.usbconfigfs=true
+BOARD_KERNEL_CMDLINE += loop.max_part=15 reboot=panic_warm androidboot.init_fatal_reboot_target=system
+BOARD_USES_METADATA_PARTITION := true
+TW_EXCLUDE_DEFAULT_USB_INIT := true
+
 # Informações da Build OrangeFox R14.1
 FOX_MAINTAINER_PATCH_VERSION := 1
 FOX_BUILD_TYPE := Unofficial
