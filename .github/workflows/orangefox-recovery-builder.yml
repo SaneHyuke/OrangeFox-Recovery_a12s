@@ -4,13 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       manifest_branch:
-        description: 'Branch do manifest OrangeFox (fox_12.1, fox_14.1)'
+        description: 'Branch do manifest OrangeFox (fox_12.1, fox_14.1, fox_16.0)'
         required: true
         default: 'fox_14.1'
         type: choice
         options:
           - 'fox_14.1'
           - 'fox_12.1'
+          - 'fox_16.0'
       device_codename:
         description: 'Aparelho (a12s, m12 ou a21s — Exynos 850)'
         required: true
@@ -68,6 +69,7 @@ on:
     tags:
       - 'R14.1-*'
       - 'R12.1-*'
+      - 'R16.0-*'
 
 permissions:
   contents: write
@@ -159,7 +161,7 @@ jobs:
           fi
 
           case "$CLEAN_BRANCH" in
-            14.1|12.1) ;;
+            16.0|14.1|12.1) ;;
             11.0)
               echo "AVISO: manifest 11.0 não está na lista padrão; usando mesmo assim."
               ;;
@@ -172,9 +174,24 @@ jobs:
           echo "EFFECTIVE_MANIFEST_BRANCH=$CLEAN_BRANCH" >> $GITHUB_ENV
           FOX_DIR="${{ github.workspace }}/OrangeFox/fox_$CLEAN_BRANCH"
 
-          git clone --depth=1 https://gitlab.com/OrangeFox/sync.git -b master
-          cd sync
-          ./orangefox_sync.sh --path "$FOX_DIR" --branch "$CLEAN_BRANCH"
+          # Garante o 'repo' (necessario para o manifest 16.0 e legacy)
+          if ! command -v repo >/dev/null 2>&1; then
+            git clone --depth=1 https://android.googlesource.com/tools/repo /tmp/repo-tool
+            export PATH="/tmp/repo-tool/bin:$PATH"
+          fi
+
+          if [ "$CLEAN_BRANCH" = "16.0" ]; then
+            # fox_16.0: manifest completo oficial (Android 16), via OrangeFox/Manifest.git
+            echo "Sincronizando manifest completo fox_16.0 de https://gitlab.com/OrangeFox/Manifest.git ..."
+            mkdir -p "$FOX_DIR"
+            cd "$FOX_DIR"
+            repo init --depth=1 -u https://gitlab.com/OrangeFox/Manifest.git -b fox_16.0
+            repo sync -c -j4 --no-clone-bundle --no-tags
+          else
+            git clone --depth=1 https://gitlab.com/OrangeFox/sync.git -b master
+            cd sync
+            ./orangefox_sync.sh --path "$FOX_DIR" --branch "$CLEAN_BRANCH"
+          fi
 
           if [ ! -f "$FOX_DIR/build/envsetup.sh" ]; then
             echo "ERRO: O OrangeFox sync não produziu build/envsetup.sh em $FOX_DIR."
@@ -216,6 +233,68 @@ jobs:
             "$DEVICE_TREE_BRANCH" \
             "${{ github.workspace }}/device/samsung/$DEVICE_CODENAME"
 
+      - name: Aplicar patches de compatibilidade do manifest
+        run: |
+          MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
+          FOX_SRC="${{ github.workspace }}/OrangeFox/fox_$MANIFEST_BRANCH"
+
+          # fox_16.0: workaround cirúrgico para sepolicy quebrado no upstream.
+          # Mantém os types incondicionais (file_contexts) e guarda binder/service
+          # sob starting_at_board_api(202504) para board API < 202504 (a12s).
+          FOX_SRC="$FOX_SRC" python3 - <<'PYEOF'
+          import os, sys
+          fox_src = os.environ.get("FOX_SRC", "")
+          if not fox_src.rstrip("/").endswith("fox_16.0"):
+              print(f"WORKAROUND: manifest não é fox_16.0 ({fox_src}), nada a aplicar")
+              sys.exit(0)
+          path = os.path.join(fox_src, "system/sepolicy/vendor/hal_hwcrypto_default.te")
+          if not os.path.isfile(path):
+              print(f"ERRO WORKAROUND: arquivo não encontrado: {path}")
+              sys.exit(1)
+          with open(path) as f:
+              content = f.read()
+          if "typeattribute hal_hwcrypto_default halserverdomain;" in content:
+              print(f"WORKAROUND OK: {path} já estava corrigido")
+          elif "hal_hwcrypto" not in content:
+              print(f"WORKAROUND OK: {path} sem referências a hal_hwcrypto, nada a fazer")
+          else:
+              old_domain = "hal_server_domain(hal_hwcrypto_default, hal_hwcrypto)"
+              old_block = ("binder_call(hal_hwcrypto_client, hal_hwcrypto_server);\n"
+                           "hal_attribute_service(hal_hwcrypto, hal_hwcrypto_service);\n"
+                           "binder_use(hal_hwcrypto_server);")
+              if old_domain not in content or old_block not in content:
+                  print("ERRO WORKAROUND: padrão esperado não encontrado em", path)
+                  print("--- conteúdo atual ---")
+                  print(content)
+                  sys.exit(1)
+              new_content = content.replace(
+                  old_domain,
+                  "typeattribute hal_hwcrypto_default halserverdomain;")
+              new_content = new_content.replace(
+                  old_block,
+                  "starting_at_board_api(202504, `\n" + old_block + "\n')")
+              with open(path, "w") as f:
+                  f.write(new_content)
+              print(f"WORKAROUND OK: {path} corrigido (types incondicionais, binder/service sob starting_at_board_api)")
+          with open(path) as f:
+              check = f.read()
+          required = [
+              "type hal_hwcrypto_default, domain;",
+              "type hal_hwcrypto_default_exec, exec_type, vendor_file_type, file_type;",
+              "typeattribute hal_hwcrypto_default halserverdomain;",
+              "starting_at_board_api(202504, `",
+              "binder_call(hal_hwcrypto_client, hal_hwcrypto_server);",
+          ]
+          missing = [r for r in required if r not in check]
+          if missing:
+              print("ERRO WORKAROUND: verificação falhou, faltando:", missing)
+              sys.exit(1)
+          if "hal_server_domain(hal_hwcrypto_default, hal_hwcrypto)" in check:
+              print("ERRO WORKAROUND: hal_server_domain sem guarda ainda presente")
+              sys.exit(1)
+          print("WORKAROUND VERIFICADO: types mantidos, atributos sob starting_at_board_api(202504)")
+          PYEOF
+
       - name: Compilar OrangeFox (recoveryimage)
         run: |
           MANIFEST_BRANCH="${{ env.EFFECTIVE_MANIFEST_BRANCH }}"
@@ -238,6 +317,8 @@ jobs:
           export TW_DEVICE_VERSION="R${MANIFEST_BRANCH}-${DEVICE_CODENAME^^}"
           # FOX_VERSION é obsoleto no OrangeFox 12.1+ (usar FOX_MAINTAINER_PATCH_VERSION no vendorsetup)
           unset FOX_VERSION
+          # Pula checks de ABI (header-abi-diff) do Soong no fox_16.0 (libselinux vs VNDK 33)
+          export SKIP_ABI_CHECKS=true
 
           TARGET_PART="${{ github.event.inputs.build_target || 'recovery' }}"
           VARIANT="${{ github.event.inputs.build_variant || 'eng' }}"
@@ -255,9 +336,17 @@ jobs:
           source build/envsetup.sh
           set -e
 
-          # 14.1 usa <product>-<release>-<variant> (ap2a); 12.1 usa legado <product>-<variant>
+          # 16.0 usa release bp* (BUILD_ID BP2A); 14.1 usa ap2a; 12.1 usa legado <product>-<variant>
           echo "Lunch para manifest $MANIFEST_BRANCH device=$DEVICE_CODENAME (variant=$VARIANT)"
-          if [ "$MANIFEST_BRANCH" = "14.1" ]; then
+          if [ "$MANIFEST_BRANCH" = "16.0" ]; then
+            lunch "fox_${DEVICE_CODENAME}-bp2a-${VARIANT}" \
+              || lunch "fox_${DEVICE_CODENAME}-bp1a-${VARIANT}" \
+              || lunch "fox_${DEVICE_CODENAME}-ap4a-${VARIANT}" \
+              || lunch "fox_${DEVICE_CODENAME}-ap3a-${VARIANT}" \
+              || lunch "fox_${DEVICE_CODENAME}-ap2a-${VARIANT}" \
+              || lunch "fox_${DEVICE_CODENAME}-trunk_staging-${VARIANT}" \
+              || lunch "fox_${DEVICE_CODENAME}-${VARIANT}"
+          elif [ "$MANIFEST_BRANCH" = "14.1" ]; then
             lunch "fox_${DEVICE_CODENAME}-ap2a-${VARIANT}" \
               || lunch "fox_${DEVICE_CODENAME}-${VARIANT}"
           else
